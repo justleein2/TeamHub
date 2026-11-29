@@ -10,6 +10,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../firebase";
 import { cleanMember } from "./Roster";
+import { CONV_COLLECTION, teamChatId, teamChatMembers } from "./Messages";
 
 export const TEAMS_COLLECTION = "teams";
 
@@ -51,7 +52,7 @@ export async function getTeamEvents(id) {
 }
 
 export async function createTeam({ name, description = "", org_cat = "",
-  org = "", events = [], roster = [], admins = [] }) {
+  org = "", events = [], roster = [], admins = [], adminNames = {} }) {
 
   if (!admins.length) throw new Error("A team needs at least one admin.");
 
@@ -61,14 +62,7 @@ export async function createTeam({ name, description = "", org_cat = "",
   const id = teamIdFromName(cleanName);
   if (!id) throw new Error("Team name must include letters or numbers.");
 
-  // One transaction can commit the team and its calendar together.
-  // Fail before writing anything rather than leave a team with missing events.
-  const MAX_EVENTS = 499; // 500 writes total, including the team document
-  if (events.length > MAX_EVENTS) {
-    throw new Error(`Calendar has too many events (maximum ${MAX_EVENTS}).`);
-  }
-
-    const teamRef = doc(db, TEAMS_COLLECTION, id);
+  const teamRef = doc(db, TEAMS_COLLECTION, id);
 
   // Build roster entries in the same shape addRosterMember uses.
   const cleanRoster = roster.map((r) => ({
@@ -78,7 +72,7 @@ export async function createTeam({ name, description = "", org_cat = "",
   }));
 
   // 500 writes max per transaction: 1 team doc + events + roster entries.
-  const MAX_WRITES = 499;
+  const MAX_WRITES = 498; // 1 team doc + 1 team chat + events + roster
   if (events.length + cleanRoster.length > MAX_WRITES) {
     throw new Error(`Too many calendar events and roster members (maximum ${MAX_WRITES} combined).`);
   }
@@ -107,6 +101,18 @@ export async function createTeam({ name, description = "", org_cat = "",
         addedAt: serverTimestamp(),
       });
     }
+
+    const { participants, participantNames } = teamChatMembers(admins, cleanRoster, adminNames);
+    tx.set(doc(db, CONV_COLLECTION, teamChatId(id)), {
+      type: "team",
+      teamId: id,
+      title: cleanName,
+      participants,
+      participantNames,
+      lastMessage: "",
+      updatedAt: serverTimestamp(),
+    });
+
   });
 
   return id;
