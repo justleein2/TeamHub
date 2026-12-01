@@ -107,7 +107,7 @@ export async function createTeam({ name, description = "", org_cat = "",
   }));
 
   // 500 writes max per transaction: 1 team doc + events + roster entries.
-  const MAX_WRITES = 498; // 1 team doc + 1 team chat + events + roster
+  const MAX_WRITES = 499; // 1 team doc + 1 team chat + events + roster
   if (events.length + cleanRoster.length > MAX_WRITES) {
     throw new Error(`Too many calendar events and roster members (maximum ${MAX_WRITES} combined).`);
   }

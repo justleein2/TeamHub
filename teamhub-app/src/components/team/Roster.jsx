@@ -11,11 +11,12 @@ import {
   updateRosterMember,
   removeRosterMember,
   roleLabel,
-  CONTACT_ROLES,
+  isContactable,
 } from "../../firestore/Roster";
 import { setMemberPermissions } from "../../firestore/Teams";
 
 const ROSTER_GROUPS = [
+  { title: "Admins", role: "admin" },
   { title: "Coaches", role: "coach" },
   { title: "Team Leaders", role: "leader" },
   { title: "Players", role: "player" },
@@ -43,8 +44,8 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
   };
 
   const updateMember = async (id, { admin, canPost, ...data }) => {
-    await updateRosterMember(teamId, id, data);
     if (data.uid) await setMemberPermissions(teamId, data.uid, { admin, canPost });
+    await updateRosterMember(teamId, id, data);
     await onChange();
   };
 
@@ -69,9 +70,14 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
     });
   };
 
+  // If on Roster Can DM team
+  const myUid = currentUser?.uid;
+  const iAmOnTeam = Boolean(
+    myUid && (admins.includes(myUid) || roster.some((m) => m.uid === myUid))
+  );
 
   const canMessage = (r) =>
-    CONTACT_ROLES.includes(r.role) && r.uid && r.uid !== currentUser?.uid;
+    r.uid && r.uid !== myUid && (iAmOnTeam || isContactable(r));
 
   const group = ({ title, role }) => {
     const rows = roster.filter((r) => r.role === role).sort(byNumberThenName);
@@ -90,6 +96,9 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">
                   {r.name}
+                  {r.uid && r.uid === currentUser?.uid && (
+                    <span className="ml-2 rounded-full bg-crimson-soft px-2 py-0.5 text-xs font-medium text-crimson-ink">Me</span>
+                  )}
                   {r.uid && admins.includes(r.uid) && (
                     <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-xs text-muted">Admin</span>
                   )}

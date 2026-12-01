@@ -60,22 +60,40 @@ export default function CreateTeam() {
         return;
       }
 
+      // Team Creator Added to Roster 
+      const creator = {
+        uid: user.uid,
+        username: profile?.username ?? "",
+        name: adminLabel || "Team admin",
+        email: user.email ?? "",
+        role: "admin",
+        customRole: "",
+        position: "",
+        number: "",
+        contactable: false,
+      };
+
       const id = await createTeam({
         name: trimmedName,
         description: description.trim(),
         org_cat: activityType,
         org: activity,
         events: calendarEvents,
-        roster: members.map((m) => ({
-          uid: m.uid,
-          username: m.id,                  
-          name: fullName(m) || m.id,
-          email: m.email ?? "",
-          role: m.role ?? "player",        
-          customRole: m.customRole ?? "",
-          position: m.position ?? "",
-          number: m.number ?? "",
-        })),
+        roster: [
+          creator,
+          ...members
+            .filter((m) => m.uid !== user.uid)
+            .map((m) => ({
+              uid: m.uid,
+              username: m.id,
+              name: fullName(m) || m.id,
+              email: m.email ?? "",
+              role: m.role ?? "player",
+              customRole: m.customRole ?? "",
+              position: m.position ?? "",
+              number: m.number ?? "",
+            })),
+        ],
         admins: [user.uid],
 
       });
@@ -176,7 +194,7 @@ export default function CreateTeam() {
           <label htmlFor="roster-search" className="text-sm font-medium">Roster</label>
           <UserSearch
             id="roster-search"
-            excludeIds={members.map((m) => m.id)}
+            excludeIds={[...members.map((m) => m.id), profile?.username].filter(Boolean)}
             onSelect={(u) => setMembers((list) => [...list, u])}
           />
           {members.length > 0 && (

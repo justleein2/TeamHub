@@ -3,7 +3,7 @@ import { Avatar, EmptyState } from "../ui/misc";
 import { cx, relativeTime } from "../../lib/format";
 import { titleFor } from "./conversationTitle";
 
-export default function ConversationList({ conversations, activeId, uid }) {
+export default function ConversationList({ conversations, activeId, uid, emptyTitle = "No conversations yet" }) {
   if (!conversations.length) {
     return (
       <div className="p-4">

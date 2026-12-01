@@ -18,6 +18,7 @@ const ROSTER_COLLECTION = "roster";
 
 // Team roles. "other" lets the admin type a custom role name.
 export const ROSTER_ROLES = [
+  { value: "admin", label: "Admin" },
   { value: "coach", label: "Coach" },
   { value: "leader", label: "Team Leader" },
   { value: "player", label: "Player" },
@@ -25,8 +26,8 @@ export const ROSTER_ROLES = [
   { value: "other", label: "Other" },
 ];
 
-// Roles that get a Message button on the roster.
-export const CONTACT_ROLES = ["coach", "leader"];
+// Can people outside the team message this member? Set by an admin with the switch.
+export const isContactable = (member) => member.contactable === true;
 
 // Display label for a roster entry's role.
 export function roleLabel(member) {
@@ -51,7 +52,7 @@ const cleanText = (value) => {
 };
 
 // Validate and normalize roster form input. Shared by add and update.
-export function cleanMember({ name, email, role, customRole, position, number }){
+export function cleanMember({ name, email, role, customRole, position, number, contactable }) {
   const cleanName = cleanText(name);
   if (!cleanName) throw new Error("Name is required.");
 
@@ -79,6 +80,7 @@ export function cleanMember({ name, email, role, customRole, position, number })
     customRole: cleanCustomRole,
     position: cleanText(position),
     number: cleanNumber,
+    contactable: contactable === true,
   };
 }
 

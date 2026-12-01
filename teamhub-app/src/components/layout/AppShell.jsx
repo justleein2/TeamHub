@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { cx } from "../../lib/format";
 import Icon from "../ui/Icon";
@@ -91,10 +91,14 @@ export default function AppShell() {
 
         <div className="mt-auto border-t border-white/10 p-4">
           <div className="flex items-center gap-3">
-            <Avatar name={displayName || "?"} size={38} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{displayName}</p>
-            </div>
+            <Link
+              to="/Profile"
+              className="-m-1.5 flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1.5 transition-colors hover:bg-white/10"
+              title="View your profile"
+            >
+              <Avatar name={displayName || "?"} size={38} />
+              <p className="min-w-0 flex-1 truncate text-sm font-semibold">{displayName}</p>
+            </Link>
             <button
               onClick={handleSignOut}
               className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white"
@@ -132,7 +136,7 @@ export default function AppShell() {
       {/* Mobile tab bar */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {NAV.map((item) => (
           <NavLink

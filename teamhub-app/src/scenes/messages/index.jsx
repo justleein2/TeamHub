@@ -1,13 +1,12 @@
-import { useEffect, useState } from "react";
+import { useMemo, useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import Button from "../../components/ui/Button";
 import Icon from "../../components/ui/Icon";
-import { Avatar, PageHeader } from "../../components/ui/misc";
 import { cx } from "../../lib/format";
 import Thread from "../../components/messages/Thread";
 import NewConversation from "../../components/messages/NewConversation";
 import ConversationList from "../../components/messages/ConversationList";
-
+import { Avatar, EmptyState, PageHeader } from "../../components/ui/misc";
 
 import {
   watchConversations,
@@ -18,6 +17,14 @@ import {
 } from "../../firestore/Messages";
 import { useAuth } from "../../context/AuthContext";
 
+const FILTERS = [
+  { id: "all", label: "All" },
+  { id: "direct", label: "Direct Messages" },
+  { id: "team", label: "Team Chats" },
+];
+
+const isGroup = (c) => c.type === "team" || (c.participants?.length ?? 0) > 2;
+
 export default function Messages() {
   const { conversationId } = useParams();
   const { user, displayName } = useAuth();
@@ -25,6 +32,19 @@ export default function Messages() {
   const [conversations, setConversations] = useState([]);
   const [messages, setMessages] = useState([]);
   const [composing, setComposing] = useState(false);
+  const [filter, setFilter] = useState("all");
+
+  // People I share a team with 
+  const contactUids = useMemo(
+    () => [...new Set(
+      conversations.filter((c) => c.type === "team").flatMap((c) => c.participants ?? [])
+    )].filter((id) => id !== uid),
+    [conversations, uid]
+  );
+
+  const shown = conversations.filter((c) =>
+    filter === "all" ? true : filter === "team" ? isGroup(c) : !isGroup(c)
+  );
 
   const location = useLocation();
   const draftWith = location.state?.draftWith;
@@ -83,13 +103,51 @@ export default function Messages() {
   return (
     <div className="flex h-[calc(100dvh-3.5rem-4rem-1.5rem)] min-h-[28rem] flex-col lg:h-[calc(100dvh-5.5rem)] lg:min-h-[32rem]">
       <div className="shrink-0">
-        <PageHeader title="Messages" description="Chat with your teammates and coaches." />
-      </div>
-
+        <PageHeader
+          title="Messages"
+          description="Chat with your teammates and coaches."
+        />
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            {/* Right: new message */}
+            <Button onClick={() => setComposing((v) => !v)}>
+              <Icon name="plus" size={16} /> New message
+            </Button>
+            {/* Left: filters */}
+            <div role="tablist" aria-label="Filter messages" className="inline-flex gap-1 rounded-lg bg-surface-sunk p-1">
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  role="tab"
+                  aria-selected={filter === f.id}
+                  onClick={() => setFilter(f.id)}
+                  className={cx(
+                    "rounded-md px-3 py-1.5 text-sm font-medium",
+                    filter === f.id ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
+                  )}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       <div className="-mx-4 grid min-h-0 flex-1 border-line sm:-mx-6 lg:mx-0 lg:grid-cols-[320px_1fr] lg:overflow-hidden lg:rounded-2xl lg:border lg:bg-surface">
         {/* Conversation list */}
         <div className="min-h-0 flex-1 overflow-y-auto border-line lg:border-r">
-          <ConversationList conversations={conversations} activeId={conversationId} uid={uid} />
+          {composing && (
+            <NewConversation contactUids={contactUids} onClose={() => setComposing(false)} />
+          )}
+          <ConversationList
+            conversations={shown}
+            activeId={conversationId}
+            uid={uid}
+            emptyTitle={
+              filter === "direct" ? "No direct messages yet"
+              : filter === "team" ? "No team chats yet"
+              : "No conversations yet"
+            }
+          />
+          
         </div>
 
         {/* Thread */}

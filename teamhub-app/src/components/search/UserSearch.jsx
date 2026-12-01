@@ -4,13 +4,15 @@ import { inputClass } from "../ui/Field";
 import { cx, fullName } from "../../lib/format";
 import useUserSearch from "../../hooks/useUserSearch";
 
-export default function UserSearch({ id, onSelect, excludeIds = [], placeholder = "Search by name or username", invalid, autoFocus = false }) {
+export default function UserSearch({ id, onSelect, excludeIds = [], onlyUids = null, emptyText = "No users found", placeholder = "Search by name or username", invalid, autoFocus = false }) {
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const { results, loading } = useUserSearch(term);
-  const visible = results.filter((u) => !excludeIds.includes(u.id));
-
+  const visible = results.filter(
+    (u) => !excludeIds.includes(u.id) && (!onlyUids || onlyUids.includes(u.uid))
+  );
+  
   const pick = (u) => {
     onSelect(u);
     setTerm("");
