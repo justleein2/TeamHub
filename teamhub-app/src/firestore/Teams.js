@@ -7,12 +7,18 @@ import {
   orderBy,
   runTransaction,
   serverTimestamp,
+  updateDoc,
+  arrayUnion,
+  arrayRemove,
+  where,
 } from "firebase/firestore";
 import { db } from "../firebase";
 import { cleanMember } from "./Roster";
-import { CONV_COLLECTION, teamChatId, teamChatMembers } from "./Messages";
 
 export const TEAMS_COLLECTION = "teams";
+
+// Needed for Firestore Team Approval Process
+export const isApproved = (team) => team?.approved !== false;
 
 export const normalizeName = (name) => (name ?? "").trim().toLowerCase();
 
@@ -36,9 +42,20 @@ export async function getTeam(id) {
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
 }
 
+// Get All Teams 
 export async function getTeams() {
   const snap = await getDocs(collection(db, TEAMS_COLLECTION));
-  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter(isApproved);
+}
+
+// Get Users Pending Teams
+export async function getMyPendingTeams(uid) {
+  if (!uid) return [];
+  const q = query(collection(db, TEAMS_COLLECTION), where("admins", "array-contains", uid));
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .filter((t) => t.approved === false);
 }
 
 // Get Team Calendar
@@ -51,8 +68,26 @@ export async function getTeamEvents(id) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
+// Set Member Permissions, for Posting and Admin Priviliges
+export async function setMemberPermissions(teamId, uid, { admin, canPost }) {
+  const ref = doc(db, TEAMS_COLLECTION, teamId);
+  await runTransaction(db, async (tx) => {
+    const admins = (await tx.get(ref)).data()?.admins ?? [];
+    if (!admin && admins.length === 1 && admins[0] === uid) {
+      throw new Error("A team needs at least one admin.");
+    }
+    tx.update(ref, {
+      admins: admin ? arrayUnion(uid) : arrayRemove(uid),
+      posters: canPost && !admin ? arrayUnion(uid) : arrayRemove(uid),
+    });
+  });
+}
+
+export const canPostOnTeam = (team, uid) =>
+  Boolean(uid && (team?.admins?.includes(uid) || team?.posters?.includes(uid)));
+
 export async function createTeam({ name, description = "", org_cat = "",
-  org = "", events = [], roster = [], admins = [], adminNames = {} }) {
+  org = "", events = [], roster = [], admins = [] }) {
 
   if (!admins.length) throw new Error("A team needs at least one admin.");
 
@@ -89,6 +124,7 @@ export async function createTeam({ name, description = "", org_cat = "",
       admins, 
       followers: 0,
       pinnedAnnouncementsCount: 0,
+      approved: false,
     });
 
     for (const ev of events) {
@@ -101,18 +137,6 @@ export async function createTeam({ name, description = "", org_cat = "",
         addedAt: serverTimestamp(),
       });
     }
-
-    const { participants, participantNames } = teamChatMembers(admins, cleanRoster, adminNames);
-    tx.set(doc(db, CONV_COLLECTION, teamChatId(id)), {
-      type: "team",
-      teamId: id,
-      title: cleanName,
-      participants,
-      participantNames,
-      lastMessage: "",
-      updatedAt: serverTimestamp(),
-    });
-
   });
 
   return id;

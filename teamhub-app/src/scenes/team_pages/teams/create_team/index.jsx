@@ -60,7 +60,7 @@ export default function CreateTeam() {
         return;
       }
 
-      await createTeam({
+      const id = await createTeam({
         name: trimmedName,
         description: description.trim(),
         org_cat: activityType,
@@ -77,10 +77,9 @@ export default function CreateTeam() {
           number: m.number ?? "",
         })),
         admins: [user.uid],
-        adminNames: { [user.uid]: adminLabel },
 
       });
-      navigate("/Teams");
+      navigate(`/teams/${id}`, { state: { justSubmitted: true } });
     } catch (err) {
       console.error(err);
       setErrors({ form: err.message });

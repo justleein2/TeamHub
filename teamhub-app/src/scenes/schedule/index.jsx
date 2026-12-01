@@ -3,6 +3,8 @@ import { CalendarView } from "../../components/team/Events";
 import { EventItem } from "../../components/team/TeamBits";
 import { getAllTeamEvents, getTeams } from "../../firestore/Teams";
 import { cx } from "../../lib/format";
+import { PageHeader } from "../../components/ui/misc";
+
 
 // TODO: swap for the user's followed teams once follows are saved
 // (same placeholder the Teams page uses, so "Following" is empty for now)
@@ -79,57 +81,56 @@ export default function Schedule() {
   const upcoming = shownEvents.filter((e) => new Date(e.end ?? e.start).getTime() >= now);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-5">
+    <>
+      <PageHeader
+        title="Schedule"
+        actions={<Toggle label="Schedule view" options={["list", "calendar"]} value={view} onChange={setView} />}
+      />
 
-            <aside className="lg:col-span-1">
-        <div className="mb-3">
-          <Toggle label="Which teams" options={["following", "all"]} value={scope} onChange={setScope} />
-        </div>
+      <div className="grid gap-6 lg:grid-cols-5">
+        <aside className="lg:col-span-1">
+          <div className="mb-3">
+            <Toggle label="Which teams" options={["following", "all"]} value={scope} onChange={setScope} />
+          </div>
 
-        {listedTeams.length ? (
-          <ul className="flex flex-col gap-2">
-            {listedTeams.map((t) => (
-              <li key={t.id}>
-                <label className="flex items-center gap-2.5 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={!hidden.has(t.id)}
-                    onChange={() => toggleTeam(t.id)}
-                    className="size-4"
-                    style={{ accentColor: colorOf[t.id] }}
-                  />
-                  <span className="truncate">{t.name}</span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted">
-            {scope === "following" ? "You're not following any teams yet." : "No teams yet."}
-          </p>
-        )}
-      </aside>
-
-
-      <section className="lg:col-span-4">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold">Schedule</h1>
-          <Toggle label="Schedule view" options={["list", "calendar"]} value={view} onChange={setView} />
-        </div>
-
-        {view === "calendar" ? (
-          <CalendarView events={shownEvents} large />
-        ) : upcoming.length ? (
-          <ul className="flex flex-col gap-3">
-            {upcoming.map((e) => (
-              <EventItem key={`${e.teamId}-${e.id}`} event={e} teamName={e.teamName} color={e.teamColor} />            ))}
-          </ul>
-        ) : (
-          <p className="text-muted">No upcoming events.</p>
-        )}
-      </section>
+          {listedTeams.length ? (
+            <ul className="flex flex-col gap-2">
+              {listedTeams.map((t) => (
+                <li key={t.id}>
+                  <label className="flex items-center gap-2.5 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={!hidden.has(t.id)}
+                      onChange={() => toggleTeam(t.id)}
+                      className="size-4"
+                      style={{ accentColor: colorOf[t.id] }}
+                    />
+                    <span className="truncate">{t.name}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted">
+              {scope === "following" ? "You're not following any teams yet." : "No teams yet."}
+            </p>
+          )}
+        </aside>
 
 
-    </div>
+        <section className="lg:col-span-4">
+          {view === "calendar" ? (
+            <CalendarView events={shownEvents} large />
+          ) : upcoming.length ? (
+            <ul className="flex flex-col gap-3">
+              {upcoming.map((e) => (
+                <EventItem key={`${e.teamId}-${e.id}`} event={e} teamName={e.teamName} color={e.teamColor} />            ))}
+            </ul>
+          ) : (
+            <p className="text-muted">No upcoming events.</p>
+          )}
+        </section>
+      </div>
+    </>
   );
 }
