@@ -117,3 +117,15 @@ export async function createTeam({ name, description = "", org_cat = "",
 
   return id;
 }
+
+// Get All Team Events for Calendar 
+export async function getAllTeamEvents() {
+  const teams = await getTeams();
+  const perTeam = await Promise.all(
+    teams.map(async (t) =>
+      (await getTeamEvents(t.id)).map((e) => ({ ...e, teamId: t.id, teamName: t.name }))
+    )
+  );
+  // each team's list is sorted, but the combined list isn't, so sort again
+  return perTeam.flat().sort((a, b) => new Date(a.start) - new Date(b.start));
+}

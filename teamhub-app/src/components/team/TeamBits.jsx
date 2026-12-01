@@ -64,10 +64,13 @@ export function TeamRow({ team, following }) {
 }
 
 /** One schedule item with a ticket-stub date block. */
-export function EventItem({ event, teamName }) {
+export function EventItem({ event, teamName, color }) {
   const d = eventDay(event.start, event.allDay);
   return (
-    <li className="flex overflow-hidden rounded-xl border border-line bg-surface">
+    <li
+      className="flex overflow-hidden rounded-xl border border-line bg-surface"
+      style={color ? { borderLeft: `5px solid ${color}` } : undefined}
+    >
       <div className="flex w-[72px] shrink-0 flex-col items-center justify-center border-r border-dashed border-line bg-crimson-soft py-3 text-crimson-ink">
         <span className="text-xs font-semibold">{d.weekday}</span>
         <span className="font-serif text-[26px] leading-none font-semibold">{d.day}</span>

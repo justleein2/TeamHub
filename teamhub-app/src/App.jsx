@@ -11,6 +11,7 @@ import Profile from "./scenes/profile";
 import Teams from "./scenes/team_pages/teams";
 import CreateTeam from "./scenes/team_pages/teams/create_team";
 import Team from "./scenes/team_pages/teams/team";
+import Schedule from "./scenes/schedule";
 
 export default function App() {
   return (
@@ -28,6 +29,7 @@ export default function App() {
             <Route path="/teams/:teamId" element={<Team />} />
             <Route path="/Messages" element={<Messages />} />
             <Route path="/Messages/:conversationId" element={<Messages />} />
+            <Route path="/Schedule" element={<Schedule />} />
             <Route path="/Profile" element={<Profile />} />
           </Route>
 

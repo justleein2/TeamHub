@@ -9,6 +9,7 @@ const NAV = [
   { to: "/", label: "Home", icon: "home", end: true },
   { to: "/Teams", label: "Teams", icon: "teams" },
   { to: "/Messages", label: "Messages", icon: "message" },
+  { to: "/Schedule", label: "Schedule", icon: "calendar" },
   { to: "/Profile", label: "Profile", icon: "user" },
 ];
 
@@ -27,6 +28,8 @@ function Spinner() {
 export function RequireAuth() {
   const { user, loading } = useAuth();
   const location = useLocation();
+  const { pathname } = useLocation();
+  const wide = pathname.toLowerCase().startsWith("/schedule");
 
   if (loading) return <Spinner />;
   
@@ -41,6 +44,8 @@ export default function AppShell() {
   const navigate = useNavigate();
   const { displayName, signOut } = useAuth();
   const [signOutError, setSignOutError] = useState("");
+  const { pathname } = useLocation();
+  const wide = pathname.toLowerCase().startsWith("/schedule");
 
   const handleSignOut = async () => {
     try {
@@ -118,7 +123,7 @@ export default function AppShell() {
       </header>
 
       <main className="min-w-0 px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">
-        <div className="mx-auto max-w-5xl">
+        <div className={cx("mx-auto", wide ? "max-w-none" : "max-w-5xl")}>
           {signOutError && <p role="alert" className="mb-4 text-sm text-danger">{signOutError}</p>}
           <Outlet />
         </div>
