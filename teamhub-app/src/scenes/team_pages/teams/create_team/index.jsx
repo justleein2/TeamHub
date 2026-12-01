@@ -77,6 +77,8 @@ export default function CreateTeam() {
           number: m.number ?? "",
         })),
         admins: [user.uid],
+        adminNames: { [user.uid]: adminLabel },
+
       });
       navigate("/Teams");
     } catch (err) {

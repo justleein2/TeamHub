@@ -67,22 +67,31 @@ export async function openDirectConversation(me, other) {
   return id;
 }
 
-// Group Chats 
-// Reserved for teams only  
-export async function openTeamChat(team) {
-  const id = "gc_" + [team];
-  const ref = doc(db, CONV_COLLECTION, id);
-  if (!(await getDoc(ref)).exists()) {
-    await setDoc(ref, {
-      title: "",
-      participants: [me.uid, other.uid],
-      participantNames: { [me.uid]: me.name, [other.uid]: other.name },
-      lastMessage: "",
-      updatedAt: serverTimestamp(),
-    });
-  }
-  return id;
+export const teamChatId = (teamId) => `gc_${teamId}`;
+export const isTeamChat = (conversationId) => conversationId?.startsWith("gc_");
+
+// Admins + Roster Members with an account
+export function teamChatMembers(admins = [], roster = [], extraNames = {}) {
+  const linked = roster.filter((r) => r.uid);
+  return {
+    participants: [...new Set([...admins, ...linked.map((r) => r.uid)])],
+    participantNames: {
+      ...extraNames,
+      ...Object.fromEntries(linked.map((r) => [r.uid, r.name])),
+    },
+  };
 }
+
+// Create the Team Chat
+export async function syncTeamChat(team, roster, extraNames = {}) {
+  const { participants, participantNames } = teamChatMembers(team.admins, roster, extraNames);
+  await setDoc(
+    doc(db, CONV_COLLECTION, teamChatId(team.id)),
+    { type: "team", teamId: team.id, title: team.name, participants, participantNames },
+    { merge: true } // keeps lastMessage/updatedAt and names already stored
+  );
+}
+
 
 // Live list of conversations
    // keep your existing mapping
@@ -110,19 +119,23 @@ export function watchMessages(conversationId, callback) {
 
 // Save a message and update the conversation preview
 export async function sendMessage(conversationId, sender, text) {
+  const teamChat = isTeamChat(conversationId);
   const batch = writeBatch(db);
+
   batch.set(doc(collection(db, CONV_COLLECTION, conversationId, "messages")), {
     senderId: sender.uid,
     senderName: sender.name,
     text,
     createdAt: serverTimestamp(),
-    expireAt: fiveDaysFromNow(),
+    ...(teamChat ? {} : { expireAt: fiveDaysFromNow() }),
   });
+
   batch.update(doc(db, CONV_COLLECTION, conversationId), {
     lastMessage: text,
     updatedAt: serverTimestamp(),
-    expireAt: fiveDaysFromNow(),
+    ...(teamChat ? {} : { expireAt: fiveDaysFromNow() }),
   });
+
   await batch.commit();
 }
 
