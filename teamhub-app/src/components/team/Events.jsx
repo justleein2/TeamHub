@@ -33,11 +33,11 @@ const rowBtn =
 
 // One event, plus Edit / Remove buttons for admins. EventItem renders an <li>, so it is wrapped in its own <ul>.
 function EventRow({ event, onEdit, onRemove }) {
-  if (!onEdit && !onRemove) return <EventItem event={event} />;
+  if (!onEdit && !onRemove) return <EventItem event={event} teamName={event.teamName} />;
   return (
     <li className="flex items-start gap-2">
       <ul className="min-w-0 flex-1 list-none">
-        <EventItem event={event} />
+        <EventItem event={event} teamName={event.teamName} />
       </ul>
       <div className="flex shrink-0 gap-2">
         {onEdit && (
@@ -55,7 +55,7 @@ function EventRow({ event, onEdit, onRemove }) {
   );
 }
 
-function CalendarView({ events, onEdit, onRemove }) {
+export function CalendarView({ events, onEdit, onRemove, large = false }) {
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -80,6 +80,8 @@ function CalendarView({ events, onEdit, onRemove }) {
 
   const todayKey = dayKey(new Date());
   const selectedEvents = selected ? byDay[dayKey(selected)] ?? [] : [];
+  const weeks = cells.length / 7;   
+  const cellHeight = large ? "h-28 sm:h-32 lg:h-auto" : "h-14 sm:h-20";
 
   const shift = (delta) => {
     setMonth(new Date(year, m + delta, 1));
@@ -102,14 +104,20 @@ function CalendarView({ events, onEdit, onRemove }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-7 overflow-hidden rounded-xl border border-line bg-surface text-center">
-        {WEEKDAYS.map((w) => (
+        <div
+          className={cx(
+            "grid grid-cols-7 overflow-hidden rounded-xl border border-line bg-surface text-center",
+            large && "lg:h-[calc(100dvh-12rem)] lg:min-h-[32rem]",
+          )}
+          style={large ? { gridTemplateRows: `auto repeat(${weeks}, minmax(0, 1fr))` } : undefined}
+        >        
+          {WEEKDAYS.map((w) => (
           <div key={w} className="border-b border-line py-2 text-xs font-semibold text-muted">
             {w}
           </div>
         ))}
         {cells.map((d, i) => {
-          if (!d) return <div key={`blank-${i}`} className="h-14 border-t border-line/50 sm:h-20" />;
+          if (!d) return <div key={`blank-${i}`} className={cx("border-t border-line/50", cellHeight)} />;
           const k = dayKey(d);
           const count = byDay[k]?.length ?? 0;
           const isSelected = selected && dayKey(selected) === k;
@@ -119,7 +127,7 @@ function CalendarView({ events, onEdit, onRemove }) {
               onClick={() => setSelected(isSelected ? null : d)}
               aria-pressed={isSelected}
               className={cx(
-                "flex h-14 flex-col items-center gap-1 border-t border-line/50 pt-2 text-sm hover:bg-crimson/5 sm:h-20",
+                  "flex min-w-0 flex-col items-center gap-1 overflow-hidden border-t border-line/50 pt-2 text-sm hover:bg-crimson/5",                cellHeight,
                 isSelected && "bg-crimson/10",
               )}
             >
@@ -131,12 +139,26 @@ function CalendarView({ events, onEdit, onRemove }) {
               >
                 {d.getDate()}
               </span>
-              {count > 0 && (
-                <span className="flex items-center gap-1 text-[11px] font-medium text-crimson-ink">
-                  <span className="size-1.5 rounded-full bg-crimson" />
-                  {count > 1 ? `${count} events` : "1 event"}
-                </span>
-              )}
+              {large
+                ? byDay[k]?.slice(0, 2).map((e) => (
+                    <span
+                      key={e.id ?? e.start}
+                      className="w-full truncate rounded-sm px-1 text-left text-[11px] text-ink"
+                      style={{
+                        borderLeft: `3px solid ${e.teamColor ?? "var(--crimson)"}`,
+                        background: e.teamColor ? `${e.teamColor}22` : undefined,
+                      }}
+                    >
+                      {e.title}
+                    </span>
+                  ))
+                : count > 0 && (
+                    <span className="flex items-center gap-1 text-[11px] font-medium text-crimson-ink">
+                      <span className="size-1.5 rounded-full bg-crimson" />
+                      {count > 1 ? `${count} events` : "1 event"}
+                    </span>
+                  )}
+              {large && count > 2 && <span className="text-[11px] text-muted">+{count - 2} more</span>}
             </button>
           );
         })}

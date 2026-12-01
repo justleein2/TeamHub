@@ -13,6 +13,7 @@ import {
   roleLabel,
   CONTACT_ROLES,
 } from "../../firestore/Roster";
+import { setMemberPermissions } from "../../firestore/Teams";
 
 const ROSTER_GROUPS = [
   { title: "Coaches", role: "coach" },
@@ -27,7 +28,7 @@ const byNumberThenName = (a, b) =>
 
 const rowBtn = "rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-muted hover:border-crimson hover:text-crimson-ink";
 
-export default function Roster({ roster, loading, error, me: currentUser, admins, teamId, canManage = false, onChange }) {
+export default function Roster({ roster, loading, error, me: currentUser, admins, posters = [], teamId, canManage = false, onChange }) {
   const navigate = useNavigate();
   const [form, setForm] = useState(null); // null | { member?: existing } (no member = adding)
   const [actionError, setActionError] = useState("");
@@ -35,13 +36,15 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
   if (loading) return <p className="text-muted">Loading roster…</p>;
   if (error) return <FormAlert>{error}</FormAlert>;
 
-  const addMember = async (data) => {
+  const addMember = async ({ admin, canPost, ...data }) => {
     await addRosterMember(teamId, data);
+    if (data.uid) await setMemberPermissions(teamId, data.uid, { admin, canPost });
     await onChange();
   };
 
-  const updateMember = async (id, data) => {
+  const updateMember = async (id, { admin, canPost, ...data }) => {
     await updateRosterMember(teamId, id, data);
+    if (data.uid) await setMemberPermissions(teamId, data.uid, { admin, canPost });
     await onChange();
   };
 
@@ -129,6 +132,8 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
         <RosterForm
           key={form.member?.id ?? "new"}
           initial={form.member}
+          initialAdmin={Boolean(form.member?.uid && admins.includes(form.member.uid))}
+          initialCanPost={Boolean(form.member?.uid && posters.includes(form.member.uid))}
           existingUids={roster.filter((r) => r.uid && r.id !== form.member?.id).map((r) => r.uid)}
           onSave={form.member ? (data) => updateMember(form.member.id, data) : addMember}
           onCancel={() => setForm(null)}

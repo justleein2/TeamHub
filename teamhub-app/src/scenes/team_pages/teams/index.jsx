@@ -5,12 +5,12 @@ import { EmptyState, PageHeader, Spinner } from "../../../components/ui/misc";
 import { TeamRow } from "../../../components/team/TeamBits";
 import { activityName } from "../../../lib/activities";
 import { cx } from "../../../lib/format";
-import { getTeams } from "../../../firestore/Teams";
+import { getTeams, getMyPendingTeams } from "../../../firestore/Teams";
+import { useAuth } from "../../../context/AuthContext";
 
 // TODO(auth): Once useAuth is back, replace the two placeholders below with:
 //   const { profile, role } = useAuth();
 //   const followed = useMemo(() => new Set(profile?.followedTeams ?? []), [profile]);
-const role = "coach"; // placeholder: always show the Create team button
 const followed = new Set(); // placeholder: nobody follows anything yet
 
 const FILTERS = [
@@ -21,6 +21,7 @@ const FILTERS = [
 ];
 
 export default function Teams() {
+  const { user } = useAuth();
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -45,6 +46,20 @@ export default function Teams() {
     };
   }, []);
 
+
+  const [pending, setPending] = useState([]);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    getMyPendingTeams(user.uid)
+      .then((list) => { if (!cancelled) setPending(list); })
+      .catch((err) => console.error("Couldn't load pending teams:", err));
+    return () => { cancelled = true; };
+  }, [user]);
+    
+
+
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
     return teams
@@ -68,11 +83,9 @@ export default function Teams() {
         title="Teams"
         description="Find an SJU club team and follow it to get its updates."
         actions={
-          role === "coach" && (
             <ButtonLink to="/Teams/Create-Team">
               <Icon name="plus" size={18} /> Create team
             </ButtonLink>
-          )
         }
       />
 
@@ -105,6 +118,19 @@ export default function Teams() {
           ))}
         </div>
       </div>
+
+        {pending.length > 0 && (
+          <section className="mb-6">
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted">Waiting for approval</h2>
+            <ul className="flex flex-col gap-3 opacity-70">
+              {pending.map((t) => (
+                <li key={t.id}>
+                  <TeamRow team={t} following={false} />
+                </li>
+              ))}
+            </ul>
+          </section>
+      )}
 
       {loading ? (
         <Spinner />

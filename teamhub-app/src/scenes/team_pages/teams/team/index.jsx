@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import markWhite from "../../../../assets/brand/sju-mark-white.png";
 import { FormAlert } from "../../../../components/ui/Field";
 import Icon from "../../../../components/ui/Icon";
@@ -10,7 +10,7 @@ import TeamChat from "../../../../components/team/TeamChat";
 import { activityName } from "../../../../lib/activities";
 import { cx } from "../../../../lib/format";
 import { useAuth } from "../../../../context/AuthContext";
-import { getTeam } from "../../../../firestore/Teams";
+import { getTeam, canPostOnTeam, isApproved } from "../../../../firestore/Teams";
 import { syncTeamChat } from "../../../../firestore/Messages";
 import { getRoster } from "../../../../firestore/Roster";
 import {
@@ -44,6 +44,9 @@ export default function TeamPage() {
   const [roster, setRoster] = useState([]);
   const [rosterLoading, setRosterLoading] = useState(true);
   const [rosterError, setRosterError] = useState("");
+
+  const location = useLocation();
+  const justSubmitted = Boolean(location.state?.justSubmitted);
 
   const loadRoster = async () => {
     setRosterLoading(true);
@@ -221,7 +224,7 @@ const handleDeleteAnnouncement = async (announcementId) => {
   const iAmAdmin = Boolean(myUid && team?.admins?.includes(myUid));
 
   useEffect(() => {
-    if (!team || rosterLoading || rosterError || !iAmAdmin) return;
+    if (!team || !isApproved(team) || rosterLoading || rosterError || !iAmAdmin) return;
     syncTeamChat(team, roster, { [myUid]: displayName }).catch((err) =>
       console.error("Couldn't sync team chat:", err)
     );
@@ -235,8 +238,12 @@ const handleDeleteAnnouncement = async (announcementId) => {
   if (!team) return null; // redirect in progress
 
   const isAdmin = Boolean(user && team?.admins?.includes(user.uid));
+
+  // Block User from getting to pending team
+  if (!isApproved(team) && !isAdmin) return <NotFound />;
+
   const isMember = isAdmin || roster.some((r) => r.uid && r.uid === user?.uid);
-  const visibleTabs = TABS.filter((t) => t.id !== "chat" || isMember);
+  const visibleTabs = TABS.filter((t) => t.id !== "chat" || (isMember && isApproved(team)));
 
   return (
     <>
@@ -246,6 +253,16 @@ const handleDeleteAnnouncement = async (announcementId) => {
       >
         <Icon name="arrowLeft" size={16} /> All teams
       </Link>
+
+      {!isApproved(team) && (
+        <div className="mb-4">
+          <FormAlert tone="success">
+            {justSubmitted
+              ? "Team is submitted and pending approval."
+              : "Your team is waiting for approval. Only you and other team admins can see it until then."}
+          </FormAlert>
+        </div>
+      )}
 
       {/* Team banner */}
       <section className="relative overflow-hidden rounded-2xl bg-crimson-deep px-6 pb-6 pt-10 text-white sm:px-10 sm:pt-14">
@@ -328,7 +345,7 @@ const handleDeleteAnnouncement = async (announcementId) => {
             announcementsError={announcementsError}
             pinUpdatingId={pinUpdatingId}
             announcementActionId={announcementActionId}
-            canPost={Boolean(user)}
+            canPost={canPostOnTeam(team, user?.uid)}
             currentUserId={user?.uid}
             onPost={handlePost}
             onTogglePin={handleTogglePin}
@@ -343,6 +360,8 @@ const handleDeleteAnnouncement = async (announcementId) => {
             loading={rosterLoading}
             error={rosterError}
             me={user}
+            posters={team.posters ?? []}
+            onChange={async () => { await loadRoster(); setTeam(await getTeam(teamId)); }}
             admins={team.admins ?? []}
             teamId={teamId}
             canManage={isAdmin}
