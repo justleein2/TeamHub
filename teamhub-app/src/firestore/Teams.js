@@ -42,6 +42,48 @@ export async function getTeams() {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
+export async function getFollowedTeamIds(userId) {
+  if (!userId) throw new Error("A signed-in user is required to load followed teams.");
+
+  const snap = await getDocs(collection(db, "users", userId, "followedTeams"));
+  return snap.docs.map((followDoc) => followDoc.id);
+}
+
+export async function setTeamFollowing(userId, teamId, shouldFollow) {
+  if (!userId) throw new Error("A signed-in user is required to follow a team.");
+
+  const teamRef = doc(db, TEAMS_COLLECTION, teamId);
+  const followRef = doc(db, "users", userId, "followedTeams", teamId);
+
+  return runTransaction(db, async (transaction) => {
+    const [teamSnap, followSnap] = await Promise.all([
+      transaction.get(teamRef),
+      transaction.get(followRef),
+    ]);
+
+    if (!teamSnap.exists()) throw new Error("This team no longer exists.");
+
+    const isFollowing = followSnap.exists();
+    const rawFollowers = Number(teamSnap.data().followers);
+    const followerCount = Number.isFinite(rawFollowers) ? rawFollowers : 0;
+
+    if (isFollowing === shouldFollow) {
+      return { isFollowing, followers: followerCount };
+    }
+
+    if (shouldFollow) {
+      transaction.set(followRef, { teamId });
+    } else {
+      transaction.delete(followRef);
+    }
+
+    const followers = Math.max(0, followerCount + (shouldFollow ? 1 : -1));
+    transaction.update(teamRef, { followers });
+
+    return { isFollowing: shouldFollow, followers };
+  });
+}
+
 // Get Team Calendar
 export async function getTeamEvents(id) {
   const q = query(

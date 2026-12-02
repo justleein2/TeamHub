@@ -8,7 +8,8 @@ import { Avatar, EmptyState } from "../../../../components/ui/misc";
 import { AnnouncementCard } from "../../../../components/team/TeamBits";
 import { activityName } from "../../../../lib/activities";
 import { cx } from "../../../../lib/format";
-import { getTeam } from "../../../../firestore/Teams";
+import { getFollowedTeamIds, getTeam, setTeamFollowing } from "../../../../firestore/Teams";
+import { useAuth } from "../../../../context/AuthContext";
 import Schedule from "../../../../components/team/Events";
 
 const HOUR = 60 * 60 * 1000;
@@ -84,22 +85,23 @@ const TABS = [
 export default function TeamPage() {
   const { teamId } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [team, setTeam] = useState(null);
   const [tab, setTab] = useState("updates");
   const [isFollowing, setIsFollowing] = useState(false);
   const [followers, setFollowers] = useState(0);
+  const [followBusy, setFollowBusy] = useState(false);
+  const [followError, setFollowError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [announcements, setAnnouncements] = useState(SAMPLE_ANNOUNCEMENTS);
-  // TODO(backend): Add `const [followBusy, setFollowBusy] = useState(false);` and disable the follow
-  // button while it's saving.
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
 
-    getTeam(teamId)
-      .then((t) => {
+    Promise.all([getTeam(teamId), getFollowedTeamIds(user?.uid)])
+      .then(([t, followedTeamIds]) => {
         if (cancelled) return;
         if (!t) {
           navigate("*", { replace: true });
@@ -107,6 +109,7 @@ export default function TeamPage() {
         }
         setTeam(t);
         setFollowers(t.followers ?? 0);
+        setIsFollowing(followedTeamIds.includes(teamId));
       })
       .catch((err) => {
         console.error(err);
@@ -119,13 +122,23 @@ export default function TeamPage() {
     return () => {
       cancelled = true;
     };
-  }, [teamId, navigate]);
-  
-  // TODO(backend): Replace with followTeam(user.uid, t.id) / unfollowTeam(user.uid, t.id) inside a
-  // try/catch, and read `isFollowing` from `profile.followedTeams.includes(teamId)` instead of state.
-  const toggleFollow = () => {
-    setFollowers((n) => Math.max(0, n + (isFollowing ? -1 : 1)));
-    setIsFollowing((f) => !f);
+  }, [teamId, navigate, user?.uid]);
+
+  const toggleFollow = async () => {
+    if (!user?.uid || followBusy) return;
+
+    setFollowBusy(true);
+    setFollowError("");
+    try {
+      const result = await setTeamFollowing(user.uid, teamId, !isFollowing);
+      setIsFollowing(result.isFollowing);
+      setFollowers(result.followers);
+    } catch (err) {
+      console.error("Error updating team follow:", err);
+      setFollowError(err.message || "Couldn't update your followed teams.");
+    } finally {
+      setFollowBusy(false);
+    }
   };
 
   // TODO(backend): Replace with postAnnouncement(teamId, { title, body, pinned, authorId, authorName })
@@ -170,20 +183,26 @@ export default function TeamPage() {
         </h1>
         <div className="relative mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
           <p className="text-sm text-white/80">
-            <span className="font-semibold tabular-nums text-white">{team.followers ?? 0}</span> {team.followers === 1 ? "fan" : "fans"}
+            <span className="font-semibold tabular-nums text-white">{followers}</span> {followers === 1 ? "fan" : "fans"}
           </p>
           <button
             onClick={toggleFollow}
             aria-pressed={isFollowing}
+            disabled={followBusy}
             className={cx(
               "ml-auto inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors disabled:opacity-60",
               isFollowing ? "border border-white/40 text-white hover:bg-white/10" : "bg-white text-crimson hover:bg-white/90",
             )}
           >
             <Icon name={isFollowing ? "check" : "star"} size={16} />
-            {isFollowing ? "Following" : "Follow team"}
+            {followBusy ? "Saving..." : isFollowing ? "Following" : "Follow team"}
           </button>
         </div>
+        {followError && (
+          <p role="alert" className="relative mt-3 text-sm text-red-100">
+            {followError}
+          </p>
+        )}
       </section>
 
       {/* Tabs */}

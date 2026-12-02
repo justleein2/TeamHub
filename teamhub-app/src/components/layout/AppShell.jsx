@@ -7,6 +7,7 @@ import { Avatar, RoleBadge, SjuMark, Wordmark } from "../ui/misc";
 const NAV = [
   { to: "/", label: "Home", icon: "home", end: true },
   { to: "/Teams", label: "Teams", icon: "teams" },
+  { to: "/following", label: "Following", icon: "star" },
   { to: "/Messages", label: "Messages", icon: "message" },
   { to: "/Profile", label: "Profile", icon: "user" },
 ];
@@ -121,7 +122,7 @@ export default function AppShell() {
       {/* Mobile tab bar */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {NAV.map((item) => (
           <NavLink

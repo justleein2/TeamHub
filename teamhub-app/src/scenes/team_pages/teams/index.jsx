@@ -5,13 +5,13 @@ import { EmptyState, PageHeader, Spinner } from "../../../components/ui/misc";
 import { TeamRow } from "../../../components/team/TeamBits";
 import { activityName } from "../../../lib/activities";
 import { cx } from "../../../lib/format";
-import { getTeams } from "../../../firestore/Teams";
+import { getFollowedTeamIds, getTeams } from "../../../firestore/Teams";
+import { useAuth } from "../../../context/AuthContext";
 
 // TODO(auth): Once useAuth is back, replace the two placeholders below with:
 //   const { profile, role } = useAuth();
 //   const followed = useMemo(() => new Set(profile?.followedTeams ?? []), [profile]);
 const role = "coach"; // placeholder: always show the Create team button
-const followed = new Set(); // placeholder: nobody follows anything yet
 
 const FILTERS = [
   { id: "all", label: "All" },
@@ -21,7 +21,9 @@ const FILTERS = [
 ];
 
 export default function Teams() {
+  const { user } = useAuth();
   const [teams, setTeams] = useState([]);
+  const [followed, setFollowed] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState("");
@@ -29,9 +31,12 @@ export default function Teams() {
 
   useEffect(() => {
     let cancelled = false;
-    getTeams()
-      .then((list) => {
-        if (!cancelled) setTeams(list);
+    Promise.all([getTeams(), getFollowedTeamIds(user?.uid)])
+      .then(([list, followedTeamIds]) => {
+        if (!cancelled) {
+          setTeams(list);
+          setFollowed(new Set(followedTeamIds));
+        }
       })
       .catch((err) => {
         console.error(err);
@@ -43,7 +48,7 @@ export default function Teams() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [user?.uid]);
 
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -60,7 +65,7 @@ export default function Teams() {
           activityName(t.org_cat, t.org).toLowerCase().includes(term),
       )
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [teams, search, filter]);
+  }, [teams, search, filter, followed]);
 
   return (
     <>
