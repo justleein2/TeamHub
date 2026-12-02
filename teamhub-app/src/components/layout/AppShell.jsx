@@ -8,6 +8,7 @@ import { Avatar, SjuMark, Wordmark } from "../ui/misc";
 const NAV = [
   { to: "/", label: "Home", icon: "home", end: true },
   { to: "/Teams", label: "Teams", icon: "teams" },
+  { to: "/following", label: "Following", icon: "star" },
   { to: "/Messages", label: "Messages", icon: "message" },
   { to: "/Schedule", label: "Schedule", icon: "calendar" },
   { to: "/Profile", label: "Profile", icon: "user" },
@@ -28,8 +29,6 @@ function Spinner() {
 export function RequireAuth() {
   const { user, loading } = useAuth();
   const location = useLocation();
-  const { pathname } = useLocation();
-  const wide = pathname.toLowerCase().startsWith("/schedule");
 
   if (loading) return <Spinner />;
   
@@ -132,7 +131,7 @@ export default function AppShell() {
       {/* Mobile tab bar */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {NAV.map((item) => (
           <NavLink
