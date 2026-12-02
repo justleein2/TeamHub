@@ -9,7 +9,6 @@ import { Avatar, SjuMark, Wordmark } from "../ui/misc";
 const NAV = [
   { to: "/", label: "Home", icon: "home", end: true },
   { to: "/Teams", label: "Teams", icon: "teams" },
-  { to: "/following", label: "Following", icon: "star" },
   { to: "/Messages", label: "Messages", icon: "message" },
   { to: "/Schedule", label: "Schedule", icon: "calendar" },
   { to: "/Profile", label: "Profile", icon: "user" },

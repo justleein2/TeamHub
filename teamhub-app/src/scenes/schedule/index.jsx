@@ -86,7 +86,6 @@ export default function Schedule() {
   const shownEvents = events
     .filter((e) => shownIds.has(e.teamId))
     .map((e) => ({ ...e, teamColor: eventColor(e), dotColor: colorOf[e.teamId] }));
-  const now = Date.now();
   const upcoming = shownEvents.filter((e) => new Date(e.end ?? e.start).getTime() >= now);
 
   return (
