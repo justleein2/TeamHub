@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import markWhite from "../../../../assets/brand/sju-mark-white.png";
 import { FormAlert } from "../../../../components/ui/Field";
@@ -10,16 +10,23 @@ import TeamChat from "../../../../components/team/TeamChat";
 import { activityName } from "../../../../lib/activities";
 import { cx } from "../../../../lib/format";
 import { useAuth } from "../../../../context/AuthContext";
-import { getTeam, canPostOnTeam, isApproved } from "../../../../firestore/Teams";
+import {
+  canPostOnTeam,
+  getFollowedTeamIds,
+  getTeam,
+  isApproved,
+  setTeamFollowing,
+} from "../../../../firestore/Teams";
 import { syncTeamChat } from "../../../../firestore/Messages";
 import { getRoster } from "../../../../firestore/Roster";
 import {
+  deleteAnnouncement,
+  editAnnouncement,
   getAnnouncements,
   postAnnouncement,
   setAnnouncementPinned,
-  editAnnouncement,
-  deleteAnnouncement,
 } from "../../../../firestore/Announcements";
+import NotFound from "../../../not_found";
 
 const TABS = [
   { id: "updates", label: "Updates" },
@@ -28,222 +35,273 @@ const TABS = [
   { id: "chat", label: "Chat" },
   { id: "about", label: "About" },
 ];
+const EMPTY_ROSTER = [];
 
 export default function TeamPage() {
   const { teamId } = useParams();
   const navigate = useNavigate();
   const { user, displayName, loading: authLoading } = useAuth();
-
-  const [team, setTeam] = useState(null);
-  const [tab, setTab] = useState("updates");
-  const [isFollowing, setIsFollowing] = useState(false);
-  const [followers, setFollowers] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const [roster, setRoster] = useState([]);
-  const [rosterLoading, setRosterLoading] = useState(true);
-  const [rosterError, setRosterError] = useState("");
-
   const location = useLocation();
-  const justSubmitted = Boolean(location.state?.justSubmitted);
 
-  const loadRoster = async () => {
-    setRosterLoading(true);
-    setRosterError("");
-    try {
-      setRoster(await getRoster(teamId));
-    } catch (err) {
-      console.error(err);
-      setRosterError("Couldn't load the roster.");
-    } finally {
-      setRosterLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadRoster();
-  }, [teamId]);
-
-
-  const [announcements, setAnnouncements] = useState([]);
-  const [announcementsLoading, setAnnouncementsLoading] = useState(true);
-  const [announcementsError, setAnnouncementsError] = useState("");
+  const [teamResult, setTeamResult] = useState({ teamId: null, team: null, error: "" });
+  const [followResult, setFollowResult] = useState({
+    teamId: null,
+    isFollowing: false,
+    followers: 0,
+    error: "",
+  });
+  const [rosterResult, setRosterResult] = useState({ teamId: null, roster: [], error: "" });
+  const [announcementResult, setAnnouncementResult] = useState({
+    teamId: null,
+    announcements: [],
+    error: "",
+  });
+  const [tab, setTab] = useState("updates");
+  const [followBusy, setFollowBusy] = useState(false);
   const [pinUpdatingId, setPinUpdatingId] = useState(null);
   const [announcementActionId, setAnnouncementActionId] = useState(null);
 
+  const team = teamResult.teamId === teamId ? teamResult.team : null;
+  const loading = authLoading || teamResult.teamId !== teamId;
+  const error = teamResult.teamId === teamId ? teamResult.error : "";
+  const followLoading = followResult.teamId !== teamId;
+  const isFollowing = followResult.teamId === teamId && followResult.isFollowing;
+  const followers = followResult.teamId === teamId ? followResult.followers : team?.followers ?? 0;
+  const followError = followResult.teamId === teamId ? followResult.error : "";
+  const rosterLoading = rosterResult.teamId !== teamId;
+  const roster = rosterResult.teamId === teamId ? rosterResult.roster : EMPTY_ROSTER;
+  const rosterError = rosterResult.teamId === teamId ? rosterResult.error : "";
+  const announcementsLoading = announcementResult.teamId !== teamId;
+  const announcements = announcementResult.teamId === teamId ? announcementResult.announcements : [];
+  const announcementsError = announcementResult.teamId === teamId ? announcementResult.error : "";
+  const justSubmitted = Boolean(location.state?.justSubmitted);
+
+  const loadRoster = useCallback(async () => {
+    try {
+      const loadedRoster = await getRoster(teamId);
+      setRosterResult({ teamId, roster: loadedRoster, error: "" });
+    } catch (err) {
+      console.error("Couldn't load team roster:", err);
+      setRosterResult({ teamId, roster: [], error: "Couldn't load the roster." });
+    }
+  }, [teamId]);
+
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-
-    getTeam(teamId)
-      .then((t) => {
-        if (cancelled) return;
-        if (!t) {
-          navigate("*", { replace: true });
-          return;
-        }
-        setTeam(t);
-        setFollowers(t.followers ?? 0);
+    getRoster(teamId)
+      .then((loadedRoster) => {
+        if (!cancelled) setRosterResult({ teamId, roster: loadedRoster, error: "" });
       })
       .catch((err) => {
-        console.error(err);
-        if (!cancelled) setError(err.message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        console.error("Couldn't load team roster:", err);
+        if (!cancelled) setRosterResult({ teamId, roster: [], error: "Couldn't load the roster." });
       });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [teamId, navigate]);
-  
-  useEffect(() => {
-    let cancelled = false;
-    setAnnouncementsLoading(true);
-    setAnnouncementsError("");
-
-    getAnnouncements(teamId)
-      .then((list) => {
-        if (!cancelled) setAnnouncements(list);
-      })
-      .catch((err) => {
-        console.error(err);
-        if (!cancelled) setAnnouncementsError("Couldn't load announcements. Please try again.");
-      })
-      .finally(() => {
-        if (!cancelled) setAnnouncementsLoading(false);
-      });
     return () => {
       cancelled = true;
     };
   }, [teamId]);
 
+  useEffect(() => {
+    if (!user?.uid) return undefined;
+    let cancelled = false;
+
+    Promise.all([getTeam(teamId), getFollowedTeamIds(user.uid)])
+      .then(([loadedTeam, followedTeamIds]) => {
+        if (cancelled) return;
+        if (!loadedTeam) {
+          setTeamResult({ teamId, team: null, error: "" });
+          setFollowResult({ teamId, isFollowing: false, followers: 0, error: "" });
+          navigate("*", { replace: true });
+          return;
+        }
+
+        const rawFollowers = Number(loadedTeam.followers);
+        setTeamResult({ teamId, team: loadedTeam, error: "" });
+        setFollowResult({
+          teamId,
+          isFollowing: followedTeamIds.includes(teamId),
+          followers: Number.isFinite(rawFollowers) ? rawFollowers : 0,
+          error: "",
+        });
+      })
+      .catch((err) => {
+        console.error("Couldn't load team:", err);
+        if (!cancelled) {
+          setTeamResult({ teamId, team: null, error: err.message || "Couldn't load this team." });
+          setFollowResult({ teamId, isFollowing: false, followers: 0, error: "Couldn't load your follow status." });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [teamId, navigate, user?.uid]);
+
+  useEffect(() => {
+    let cancelled = false;
+    getAnnouncements(teamId)
+      .then((list) => {
+        if (!cancelled) setAnnouncementResult({ teamId, announcements: list, error: "" });
+      })
+      .catch((err) => {
+        console.error("Couldn't load team announcements:", err);
+        if (!cancelled) {
+          setAnnouncementResult({
+            teamId,
+            announcements: [],
+            error: "Couldn't load announcements. Please try again.",
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [teamId]);
+
+  const toggleFollow = async () => {
+    if (!user?.uid || followBusy || followLoading) return;
+
+    setFollowBusy(true);
+    setFollowResult((current) => ({ ...current, error: "" }));
+    try {
+      const result = await setTeamFollowing(user.uid, teamId, !isFollowing);
+      setFollowResult({
+        teamId,
+        isFollowing: result.isFollowing,
+        followers: result.followers,
+        error: "",
+      });
+    } catch (err) {
+      console.error("Couldn't update team follow status:", err);
+      setFollowResult((current) => ({
+        ...current,
+        error: err.message || "Couldn't update your followed teams.",
+      }));
+    } finally {
+      setFollowBusy(false);
+    }
+  };
+
+  const updateAnnouncements = (updater, message = "") => {
+    setAnnouncementResult((current) => {
+      if (current.teamId !== teamId) return current;
+      return {
+        ...current,
+        announcements: updater(current.announcements),
+        error: message,
+      };
+    });
+  };
 
   const handlePost = async ({ title, body }) => {
     await postAnnouncement(teamId, { title, body });
     const updated = await getAnnouncements(teamId);
-    setAnnouncements(updated);
+    setAnnouncementResult({ teamId, announcements: updated, error: "" });
   };
 
+  const handleTogglePin = async (announcementId, pinned) => {
+    if (pinUpdatingId !== null) return;
 
-const handleTogglePin = async (announcementId, pinned) => {
-  // Prevent another pin operation while one is already running.
-  if (pinUpdatingId !== null) return;
-
-  setPinUpdatingId(announcementId);
-  setAnnouncementsError("");
-
-  try {
-    await setAnnouncementPinned(teamId, announcementId, pinned);
-
-    // Update the local list instead of downloading every announcement again.
-    setAnnouncements((current) =>
-      current
-        .map((item) =>
-          item.id === announcementId ? { ...item, pinned } : item
-        )
-        .sort(
-          (a, b) =>
-            Number(b.pinned) - Number(a.pinned) ||
-            b.createdAt - a.createdAt
-        )
-    );
-  } catch (err) {
-    console.error(err);
-
-    if (err.message === "PIN_LIMIT_REACHED") {
-      setAnnouncementsError(
-        "A team can only have three pinned announcements. Unpin another announcement first."
+    setPinUpdatingId(announcementId);
+    updateAnnouncements((items) => items, "");
+    try {
+      await setAnnouncementPinned(teamId, announcementId, pinned);
+      updateAnnouncements(
+        (items) =>
+          items
+            .map((item) => (item.id === announcementId ? { ...item, pinned } : item))
+            .sort(
+              (a, b) =>
+                Number(b.pinned) - Number(a.pinned) ||
+                new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+            ),
       );
-    } else {
-      setAnnouncementsError(
-        "Couldn't update the announcement. Please try again."
+    } catch (err) {
+      console.error("Couldn't update announcement pin:", err);
+      updateAnnouncements(
+        (items) => items,
+        err.message === "PIN_LIMIT_REACHED"
+          ? "A team can only have three pinned announcements. Unpin another announcement first."
+          : "Couldn't update the announcement. Please try again.",
       );
+    } finally {
+      setPinUpdatingId(null);
     }
-  } finally {
-    setPinUpdatingId(null);
-  }
-};
-
-
-const handleEditAnnouncement = async (announcementId, fields) => {
-  if (announcementActionId !== null) {
-    throw new Error("Another announcement action is in progress.");
-  }
-
-  setAnnouncementActionId(announcementId);
-  setAnnouncementsError("");
-
-  try {
-    await editAnnouncement(teamId, announcementId, fields);
-
-    setAnnouncements((current) =>
-      current.map((item) =>
-        item.id === announcementId
-          ? { ...item, title: fields.title.trim(), body: fields.body.trim() }
-          : item
-      )
-    );
-  } catch (err) {
-    console.error(err);
-    setAnnouncementsError("Couldn't edit the announcement. Please try again.");
-    throw err;
-  } finally {
-    setAnnouncementActionId(null);
-  }
-};
-
-const handleDeleteAnnouncement = async (announcementId) => {
-  try {
-    await deleteAnnouncement(teamId, announcementId);
-
-    setAnnouncements((current) =>
-      current.filter((item) => item.id !== announcementId)
-    );
-  } catch (err) {
-    console.error(err);
-    setAnnouncementsError(
-      err.message === "NOT_ANNOUNCEMENT_AUTHOR"
-        ? "You can only delete your own announcements."
-        : "Couldn't delete the announcement. Please try again."
-    );
-  } finally {
-    setAnnouncementActionId(null);
-  }
-};
-
-  const toggleFollow = () => {
-    setFollowers((n) => Math.max(0, n + (isFollowing ? -1 : 1)));
-    setIsFollowing((f) => !f);
   };
 
-  // Keep the team chat's members in sync with admins + roster (admins only).
+  const handleEditAnnouncement = async (announcementId, fields) => {
+    if (announcementActionId !== null) {
+      throw new Error("Another announcement action is in progress.");
+    }
+
+    setAnnouncementActionId(announcementId);
+    updateAnnouncements((items) => items, "");
+    try {
+      await editAnnouncement(teamId, announcementId, fields);
+      updateAnnouncements((items) =>
+        items.map((item) =>
+          item.id === announcementId
+            ? { ...item, title: fields.title.trim(), body: fields.body.trim() }
+            : item,
+        ),
+      );
+    } catch (err) {
+      console.error("Couldn't edit announcement:", err);
+      updateAnnouncements((items) => items, "Couldn't edit the announcement. Please try again.");
+      throw err;
+    } finally {
+      setAnnouncementActionId(null);
+    }
+  };
+
+  const handleDeleteAnnouncement = async (announcementId) => {
+    if (announcementActionId !== null) return;
+
+    setAnnouncementActionId(announcementId);
+    updateAnnouncements((items) => items, "");
+    try {
+      await deleteAnnouncement(teamId, announcementId);
+      updateAnnouncements((items) => items.filter((item) => item.id !== announcementId));
+    } catch (err) {
+      console.error("Couldn't delete announcement:", err);
+      updateAnnouncements(
+        (items) => items,
+        err.message === "NOT_ANNOUNCEMENT_AUTHOR"
+          ? "You can only delete your own announcements."
+          : "Couldn't delete the announcement. Please try again.",
+      );
+    } finally {
+      setAnnouncementActionId(null);
+    }
+  };
+
   const myUid = user?.uid;
   const iAmAdmin = Boolean(myUid && team?.admins?.includes(myUid));
 
   useEffect(() => {
     if (!team || !isApproved(team) || rosterLoading || rosterError || !iAmAdmin) return;
     syncTeamChat(team, roster, { [myUid]: displayName }).catch((err) =>
-      console.error("Couldn't sync team chat:", err)
+      console.error("Couldn't sync team chat:", err),
     );
   }, [team, roster, rosterLoading, rosterError, iAmAdmin, myUid, displayName]);
 
-  if (authLoading || loading) { 
-    return <p className="p-6 text-muted">Loading…</p>;
-  }
+  const handleRosterChange = async () => {
+    await loadRoster();
+    const updatedTeam = await getTeam(teamId);
+    if (updatedTeam) setTeamResult({ teamId, team: updatedTeam, error: "" });
+  };
 
+  if (loading) return <p className="p-6 text-muted">Loading…</p>;
   if (error) return <FormAlert>{error}</FormAlert>;
-  if (!team) return null; // redirect in progress
+  if (!team) return null;
 
-  const isAdmin = Boolean(user && team?.admins?.includes(user.uid));
-
-  // Block User from getting to pending team
+  const isAdmin = Boolean(user && team.admins?.includes(user.uid));
   if (!isApproved(team) && !isAdmin) return <NotFound />;
 
-  const isMember = isAdmin || roster.some((r) => r.uid && r.uid === user?.uid);
-  const visibleTabs = TABS.filter((t) => t.id !== "chat" || (isMember && isApproved(team)));
+  const isMember = isAdmin || roster.some((member) => member.uid && member.uid === user?.uid);
+  const visibleTabs = TABS.filter((item) => item.id !== "chat" || (isMember && isApproved(team)));
 
   return (
     <>
@@ -264,7 +322,6 @@ const handleDeleteAnnouncement = async (announcementId) => {
         </div>
       )}
 
-      {/* Team banner */}
       <section className="relative overflow-hidden rounded-2xl bg-crimson-deep px-6 pb-6 pt-10 text-white sm:px-10 sm:pt-14">
         <img
           src={markWhite}
@@ -272,62 +329,61 @@ const handleDeleteAnnouncement = async (announcementId) => {
           aria-hidden="true"
           className="pointer-events-none absolute -right-6 -top-8 w-56 opacity-[0.06] sm:w-72"
         />
-
         <p className="relative text-sm font-medium text-white/70">
           {activityName(team.org_cat, team.org)}
           {team.org_cat === "club" ? " club" : ""}, Saint Joseph's University
         </p>
-
         <h1 className="relative mt-1 max-w-3xl font-serif text-[36px] leading-[1.1] font-semibold text-white sm:text-[52px]">
           {team.name}
         </h1>
-
         <div className="relative mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
           <p className="text-sm text-white/80">
-            <span className="font-semibold tabular-nums text-white">
-              {team.followers ?? 0}
-            </span>{" "}
-            {team.followers === 1 ? "fan" : "fans"}
+            <span className="font-semibold tabular-nums text-white">{followers}</span>{" "}
+            {followers === 1 ? "fan" : "fans"}
           </p>
-
           <button
             onClick={toggleFollow}
             aria-pressed={isFollowing}
+            disabled={followBusy || followLoading}
             className={cx(
               "ml-auto inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors disabled:opacity-60",
               isFollowing
                 ? "border border-white/40 text-white hover:bg-white/10"
-                : "bg-white text-crimson hover:bg-white/90"
+                : "bg-white text-crimson hover:bg-white/90",
             )}
           >
             <Icon name={isFollowing ? "check" : "star"} size={16} />
-            {isFollowing ? "Following" : "Follow team"}
+            {followBusy ? "Saving..." : isFollowing ? "Following" : "Follow team"}
           </button>
         </div>
+        {followError && (
+          <p role="alert" className="relative mt-3 text-sm text-red-100">
+            {followError}
+          </p>
+        )}
       </section>
 
-      {/* Tabs */}
       <div
         role="tablist"
         aria-label="Team sections"
         className="mt-6 flex gap-1 overflow-x-auto border-b border-line"
       >
-        {visibleTabs.map((tb) => (
+        {visibleTabs.map((item) => (
           <button
-            key={tb.id}
+            key={item.id}
             role="tab"
-            id={`tab-${tb.id}`}
-            aria-selected={tab === tb.id}
-            aria-controls={`panel-${tb.id}`}
-            onClick={() => setTab(tb.id)}
+            id={`tab-${item.id}`}
+            aria-selected={tab === item.id}
+            aria-controls={`panel-${item.id}`}
+            onClick={() => setTab(item.id)}
             className={cx(
               "-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-[15px] font-medium",
-              tab === tb.id
+              tab === item.id
                 ? "border-crimson text-ink"
-                : "border-transparent text-muted hover:text-ink"
+                : "border-transparent text-muted hover:text-ink",
             )}
           >
-            {tb.label}
+            {item.label}
           </button>
         ))}
       </div>
@@ -353,7 +409,7 @@ const handleDeleteAnnouncement = async (announcementId) => {
             onDelete={handleDeleteAnnouncement}
           />
         )}
-        {tab === "schedule" && <Schedule teamId={teamId} canManage={Boolean(user && team.admins?.includes(user.uid))} />}
+        {tab === "schedule" && <Schedule teamId={teamId} canManage={isAdmin} />}
         {tab === "roster" && (
           <Roster
             roster={roster}
@@ -361,11 +417,10 @@ const handleDeleteAnnouncement = async (announcementId) => {
             error={rosterError}
             me={user}
             posters={team.posters ?? []}
-            onChange={async () => { await loadRoster(); setTeam(await getTeam(teamId)); }}
             admins={team.admins ?? []}
             teamId={teamId}
             canManage={isAdmin}
-            onChange={loadRoster}
+            onChange={handleRosterChange}
           />
         )}
         {tab === "chat" && isMember && (
