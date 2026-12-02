@@ -1,15 +1,14 @@
 import {
+  arrayRemove,
+  arrayUnion,
   collection,
-  getDocs,
-  getDoc,
   doc,
-  query,
+  getDoc,
+  getDocs,
   orderBy,
+  query,
   runTransaction,
   serverTimestamp,
-  updateDoc,
-  arrayUnion,
-  arrayRemove,
   where,
 } from "firebase/firestore";
 import { db } from "../firebase";
@@ -17,18 +16,15 @@ import { cleanMember } from "./Roster";
 
 export const TEAMS_COLLECTION = "teams";
 
-// Needed for Firestore Team Approval Process
 export const isApproved = (team) => team?.approved !== false;
 
 export const normalizeName = (name) => (name ?? "").trim().toLowerCase();
 
-// Cleans Team Name for DB ID
 export const teamIdFromName = (name) =>
   normalizeName(name)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-// Checks to see if Team name exists before adding Team
 export async function teamNameExists(name) {
   const id = teamIdFromName(name);
   if (!id) return false;
@@ -36,33 +32,79 @@ export async function teamNameExists(name) {
   return snap.exists();
 }
 
-// Get Team info
 export async function getTeam(id) {
   const snap = await getDoc(doc(db, TEAMS_COLLECTION, id));
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
 }
 
-// Get All Teams 
 export async function getTeams() {
   const snap = await getDocs(collection(db, TEAMS_COLLECTION));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter(isApproved);
 }
 
-// Get Users Pending Teams
 export async function getMyPendingTeams(uid) {
   if (!uid) return [];
   const q = query(collection(db, TEAMS_COLLECTION), where("admins", "array-contains", uid));
   const snap = await getDocs(q);
   return snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
-    .filter((t) => t.approved === false);
+    .filter((team) => team.approved === false);
 }
 
-// Get Team Calendar
+export async function getFollowedTeamIds(userId) {
+  if (!userId) throw new Error("A signed-in user is required to load followed teams.");
+
+  const snap = await getDocs(collection(db, "users", userId, "followedTeams"));
+  return snap.docs.map((followDoc) => followDoc.id);
+}
+
+export async function getFollowedTeams(userId) {
+  const [teams, followedTeamIds] = await Promise.all([
+    getTeams(),
+    getFollowedTeamIds(userId),
+  ]);
+  const followedIds = new Set(followedTeamIds);
+  return teams.filter((team) => followedIds.has(team.id));
+}
+
+export async function setTeamFollowing(userId, teamId, shouldFollow) {
+  if (!userId) throw new Error("A signed-in user is required to follow a team.");
+
+  const teamRef = doc(db, TEAMS_COLLECTION, teamId);
+  const followRef = doc(db, "users", userId, "followedTeams", teamId);
+
+  return runTransaction(db, async (transaction) => {
+    const [teamSnap, followSnap] = await Promise.all([
+      transaction.get(teamRef),
+      transaction.get(followRef),
+    ]);
+
+    if (!teamSnap.exists()) throw new Error("This team no longer exists.");
+
+    const isFollowing = followSnap.exists();
+    const rawFollowers = Number(teamSnap.data().followers);
+    const followerCount = Number.isFinite(rawFollowers) ? rawFollowers : 0;
+
+    if (isFollowing === shouldFollow) {
+      return { isFollowing, followers: followerCount };
+    }
+
+    if (shouldFollow) {
+      transaction.set(followRef, { teamId });
+    } else {
+      transaction.delete(followRef);
+    }
+
+    const followers = Math.max(0, followerCount + (shouldFollow ? 1 : -1));
+    transaction.update(teamRef, { followers });
+    return { isFollowing: shouldFollow, followers };
+  });
+}
+
 export async function getTeamEvents(id) {
   const q = query(
     collection(db, TEAMS_COLLECTION, id, "events"),
-    orderBy("start")
+    orderBy("start"),
   );
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -95,9 +137,15 @@ export const canPostOnTeam = (team, uid) =>
 export const isTeamMember = (team, uid) =>
   Boolean(uid && (team?.admins?.includes(uid) || team?.members?.includes(uid)));
 
-export async function createTeam({ name, description = "", org_cat = "",
-  org = "", events = [], roster = [], admins = [] }) {
-
+export async function createTeam({
+  name,
+  description = "",
+  org_cat = "",
+  org = "",
+  events = [],
+  roster = [],
+  admins = [],
+}) {
   if (!admins.length) throw new Error("A team needs at least one admin.");
 
   const cleanName = (name ?? "").trim();
@@ -107,18 +155,14 @@ export async function createTeam({ name, description = "", org_cat = "",
   if (!id) throw new Error("Team name must include letters or numbers.");
 
   const teamRef = doc(db, TEAMS_COLLECTION, id);
-
-  // Build roster entries in the same shape addRosterMember uses.
-  const cleanRoster = roster.map((r) => ({
-    ...cleanMember(r),                // name, email, role, customRole, position, number
-    uid: r.uid ?? null,
-    username: (r.username ?? "").trim() || null,
+  const cleanRoster = roster.map((member) => ({
+    ...cleanMember(member),
+    uid: member.uid ?? null,
+    username: (member.username ?? "").trim() || null,
   }));
-
-  // 500 writes max per transaction: 1 team doc + events + roster entries.
-  const MAX_WRITES = 499; // 1 team doc + 1 team chat + events + roster
-  if (events.length + cleanRoster.length > MAX_WRITES) {
-    throw new Error(`Too many calendar events and roster members (maximum ${MAX_WRITES} combined).`);
+  const maxWrites = 498;
+  if (events.length + cleanRoster.length > maxWrites) {
+    throw new Error(`Too many calendar events and roster members (maximum ${maxWrites} combined).`);
   }
 
   await runTransaction(db, async (tx) => {
@@ -130,14 +174,14 @@ export async function createTeam({ name, description = "", org_cat = "",
       description: description.trim(),
       org_cat,
       org,
-      admins, 
+      admins,
       followers: 0,
       pinnedAnnouncementsCount: 0,
       approved: false,
     });
 
-    for (const ev of events) {
-      tx.set(doc(collection(db, TEAMS_COLLECTION, id, "events")), ev);
+    for (const event of events) {
+      tx.set(doc(collection(db, TEAMS_COLLECTION, id, "events")), event);
     }
 
     for (const member of cleanRoster) {
@@ -151,14 +195,16 @@ export async function createTeam({ name, description = "", org_cat = "",
   return id;
 }
 
-// Get All Team Events for Calendar 
 export async function getAllTeamEvents() {
   const teams = await getTeams();
   const perTeam = await Promise.all(
-    teams.map(async (t) =>
-      (await getTeamEvents(t.id)).map((e) => ({ ...e, teamId: t.id, teamName: t.name }))
-    )
+    teams.map(async (team) =>
+      (await getTeamEvents(team.id)).map((event) => ({
+        ...event,
+        teamId: team.id,
+        teamName: team.name,
+      })),
+    ),
   );
-  // each team's list is sorted, but the combined list isn't, so sort again
   return perTeam.flat().sort((a, b) => new Date(a.start) - new Date(b.start));
 }

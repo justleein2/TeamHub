@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
 import { CalendarView } from "../../components/team/Events";
 import { EventItem } from "../../components/team/TeamBits";
-import { getAllTeamEvents, getTeams } from "../../firestore/Teams";
+import { getAllTeamEvents, getFollowedTeamIds, getTeams } from "../../firestore/Teams";
 import { cx, eventColor } from "../../lib/format";
 import { PageHeader } from "../../components/ui/misc";
-
-
-// TODO: swap for the user's followed teams once follows are saved
-// (same placeholder the Teams page uses, so "Following" is empty for now)
-const followed = new Set();
+import { useAuth } from "../../context/AuthContext";
 
 // One color per team, in order. Repeats after 10 teams.
 const TEAM_COLORS = [
@@ -38,24 +34,37 @@ function Toggle({ label, options, value, onChange }) {
 }
 
 export default function Schedule() {
+  const { user } = useAuth();
   const [teams, setTeams] = useState(null); // null = loading
   const [events, setEvents] = useState(null);
+  const [followed, setFollowed] = useState(new Set());
   const [view, setView] = useState("calendar"); // "list" | "calendar"
   const [scope, setScope] = useState("all"); // "following" | "all"
   const [hidden, setHidden] = useState(() => new Set()); // ids of teams the user unchecked
+  const [now] = useState(() => Date.now());
 
   useEffect(() => {
-    Promise.all([getTeams(), getAllTeamEvents()])
-      .then(([teamList, eventList]) => {
+    if (!user?.uid) return undefined;
+    let cancelled = false;
+    Promise.all([getTeams(), getAllTeamEvents(), getFollowedTeamIds(user.uid)])
+      .then(([teamList, eventList, followedTeamIds]) => {
+        if (cancelled) return;
         setTeams(teamList.sort((a, b) => a.name.localeCompare(b.name)));
         setEvents(eventList);
+        setFollowed(new Set(followedTeamIds));
       })
       .catch((err) => {
         console.error(err);
-        setTeams([]);
-        setEvents([]);
+        if (!cancelled) {
+          setTeams([]);
+          setEvents([]);
+        }
       });
-  }, []);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid]);
 
   if (events === null) return <p className="text-muted">Loading schedule…</p>;
 
