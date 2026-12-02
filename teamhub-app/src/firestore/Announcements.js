@@ -102,7 +102,7 @@ export async function setAnnouncementPinned(teamId, announcementId, pinned) {
 
   let legacyPinnedCount = 0;
 
-  if (typeof teamSnap.data().pinnedAnnouncementCount !== "number") {
+  if (typeof teamSnap.data().pinnedAnnouncementsCount !== "number") {
     const pinnedQuery = query(
       announcementsRef(teamId),
       where("pinned", "==", true)
@@ -127,8 +127,8 @@ export async function setAnnouncementPinned(teamId, announcementId, pinned) {
     if (currentPinned === pinned) return;
 
     const currentCount =
-      typeof teamData.pinnedAnnouncementCount === "number"
-        ? teamData.pinnedAnnouncementCount
+      typeof teamData.pinnedAnnouncementsCount === "number"
+        ? teamData.pinnedAnnouncementsCount
         : legacyPinnedCount;
 
     if (pinned && currentCount >= MAX_PINNED) {
@@ -142,7 +142,7 @@ export async function setAnnouncementPinned(teamId, announcementId, pinned) {
 
     transaction.update(announcementRef, { pinned });
     transaction.update(teamRef, {
-      pinnedAnnouncementCount: nextCount,
+      pinnedAnnouncementsCount: nextCount,
     });
   });
 }
@@ -218,7 +218,7 @@ export async function deleteAnnouncement(teamId, announcementId) {
 
   let legacyPinnedCount = 0;
 
-  if (typeof teamSnap.data().pinnedAnnouncementCount !== "number") {
+  if (typeof teamSnap.data().pinnedAnnouncementsCount !== "number") {
     const pinnedQuery = query(
       announcementsRef(teamId),
       where("pinned", "==", true)
@@ -246,12 +246,12 @@ export async function deleteAnnouncement(teamId, announcementId) {
       const teamData = currentTeamSnap.data();
 
       const currentCount =
-        typeof teamData.pinnedAnnouncementCount === "number"
-          ? teamData.pinnedAnnouncementCount
+        typeof teamData.pinnedAnnouncementsCount === "number"
+          ? teamData.pinnedAnnouncementsCount
           : legacyPinnedCount;
 
       transaction.update(teamRef, {
-        pinnedAnnouncementCount: Math.max(0, currentCount - 1),
+        pinnedAnnouncementsCount: Math.max(0, currentCount - 1),
       });
     }
 

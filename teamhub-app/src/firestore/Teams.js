@@ -73,6 +73,7 @@ export async function createTeam({ name, description = "", org_cat = "",
       description: description.trim(),
       org_cat,
       org,
+<<<<<<< Updated upstream
       // members: ['test_user']
       admins, // array of user uids; the creator is the first admin
       followers: 0,
@@ -80,6 +81,12 @@ export async function createTeam({ name, description = "", org_cat = "",
       // ownerEmail: user.email,
       // createdAt: serverTimestamp(),
       pinnedAnnouncementsCount: 0,
+=======
+      admins, 
+      approved: false,
+      followers: 0,
+      pinnedPostsCount: 0,
+>>>>>>> Stashed changes
     });
   });
 
