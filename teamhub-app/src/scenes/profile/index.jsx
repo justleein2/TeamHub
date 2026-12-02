@@ -8,12 +8,11 @@ import { Avatar, EmptyState, PageHeader, Spinner } from "../../components/ui/mis
 import { TeamRow } from "../../components/team/TeamBits";
 import { getFollowedTeams } from "../../firestore/Teams";
 
-const displayName = "Alex Johnson";
-const profile = { username: "alex.johnson", email: "alex@sju.edu" };
-
 export default function Profile() {
   const navigate = useNavigate();
-  const { signOut, user } = useAuth();
+  const { signOut, user, profile } = useAuth();
+  const displayName = [profile?.firstName, profile?.lastName].filter(Boolean).join(" ");
+  const email = profile?.email || user?.email || "";
   const [signOutError, setSignOutError] = useState("");
   const [followedTeams, setFollowedTeams] = useState([]);
   const [loadingTeams, setLoadingTeams] = useState(true);
@@ -64,13 +63,12 @@ export default function Profile() {
           <Avatar name={displayName || "?"} size={72} />
           <div className="min-w-0">
             <h2 className="text-2xl font-semibold">{displayName}</h2>
-            <p className="text-muted">@{profile.username}</p>
           </div>
         </div>
         <dl className="relative mt-6 grid gap-4 border-t border-line pt-6 sm:grid-cols-2">
           <div>
             <dt className="text-sm text-muted">Email</dt>
-            <dd className="font-medium">{profile.email}</dd>
+            <dd className="font-medium">{email || "—"}</dd>
           </div>
           <div>
             <dt className="text-sm text-muted">Teams followed</dt>
