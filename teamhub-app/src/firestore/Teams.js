@@ -1,29 +1,24 @@
-// src/firestore/Teams.js
 import {
   collection,
   getDocs,
   getDoc,
   doc,
   query,
-  orderBy,          // needed by getTeamEvents
-  runTransaction,   // needed by createTeam
+  orderBy,
+  runTransaction,
   writeBatch,
-  // serverTimestamp,  // re-enable with createdAt below
 } from "firebase/firestore";
-// import { auth, db } from "../firebase";
 import { db } from "../firebase";
 
 export const TEAMS_COLLECTION = "teams";
 
 export const normalizeName = (name) => (name ?? "").trim().toLowerCase();
 
-// Cleans Team Name for DB ID
 export const teamIdFromName = (name) =>
   normalizeName(name)
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-// Checks to see if Team name exists before adding Team
 export async function teamNameExists(name) {
   const id = teamIdFromName(name);
   if (!id) return false;
@@ -31,7 +26,6 @@ export async function teamNameExists(name) {
   return snap.exists();
 }
 
-// Get Team info
 export async function getTeam(id) {
   const snap = await getDoc(doc(db, TEAMS_COLLECTION, id));
   return snap.exists() ? { id: snap.id, ...snap.data() } : null;
@@ -47,6 +41,15 @@ export async function getFollowedTeamIds(userId) {
 
   const snap = await getDocs(collection(db, "users", userId, "followedTeams"));
   return snap.docs.map((followDoc) => followDoc.id);
+}
+
+export async function getFollowedTeams(userId) {
+  const [teams, followedTeamIds] = await Promise.all([
+    getTeams(),
+    getFollowedTeamIds(userId),
+  ]);
+  const followedIds = new Set(followedTeamIds);
+  return teams.filter((team) => followedIds.has(team.id));
 }
 
 export async function setTeamFollowing(userId, teamId, shouldFollow) {
@@ -79,23 +82,27 @@ export async function setTeamFollowing(userId, teamId, shouldFollow) {
 
     const followers = Math.max(0, followerCount + (shouldFollow ? 1 : -1));
     transaction.update(teamRef, { followers });
-
     return { isFollowing: shouldFollow, followers };
   });
 }
 
-// Get Team Calendar
 export async function getTeamEvents(id) {
   const q = query(
     collection(db, TEAMS_COLLECTION, id, "events"),
-    orderBy("start")
+    orderBy("start"),
   );
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-export async function createTeam({ name, description = "", org_cat = "",
-  org = "", events = [], admins = [] }) {
+export async function createTeam({
+  name,
+  description = "",
+  org_cat = "",
+  org = "",
+  events = [],
+  admins = [],
+}) {
   if (!admins.length) throw new Error("A team needs at least one admin.");
 
   const cleanName = (name ?? "").trim();
@@ -106,7 +113,6 @@ export async function createTeam({ name, description = "", org_cat = "",
 
   const teamRef = doc(db, TEAMS_COLLECTION, id);
 
-  // The transaction makes the exists-check and the write one atomic step
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(teamRef);
     if (snap.exists()) throw new Error("A team with that name already exists.");
@@ -115,19 +121,15 @@ export async function createTeam({ name, description = "", org_cat = "",
       description: description.trim(),
       org_cat,
       org,
-      // members: ['test_user']
-      admins, // array of user uids; the creator is the first admin
+      admins,
       followers: 0,
-      // ownerId: user.uid,
-      // ownerEmail: user.email,
-      // createdAt: serverTimestamp(),
     });
   });
 
   for (let i = 0; i < events.length; i += 500) {
     const batch = writeBatch(db);
-    events.slice(i, i + 500).forEach((ev) => {
-      batch.set(doc(collection(db, TEAMS_COLLECTION, id, "events")), ev);
+    events.slice(i, i + 500).forEach((event) => {
+      batch.set(doc(collection(db, TEAMS_COLLECTION, id, "events")), event);
     });
     await batch.commit();
   }

@@ -1,53 +1,34 @@
 import { useEffect, useState } from "react";
-import { useAuth } from "../../context/AuthContext";
-import { EmptyState, PageHeader, Spinner } from "../../components/ui/misc";
 import { TeamRow } from "../../components/team/TeamBits";
-import { getFollowedTeamIds, getTeams } from "../../firestore/Teams";
+import { EmptyState, PageHeader, Spinner } from "../../components/ui/misc";
+import { useAuth } from "../../context/AuthContext";
+import { getFollowedTeams } from "../../firestore/Teams";
 
-export default function FollowingTeams() {
+export default function FollowingPage() {
   const { user } = useAuth();
-  const [followingTeams, setFollowingTeams] = useState([]);
+  const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const currentUserId = user?.uid;
-    if (!currentUserId) return;
-
     let cancelled = false;
 
-    async function fetchFollowingPages() {
-      try {
-        const [teams, followedTeamIds] = await Promise.all([
-          getTeams(),
-          getFollowedTeamIds(currentUserId),
-        ]);
-        const followedIds = new Set(followedTeamIds);
-        if (!cancelled) setFollowingTeams(teams.filter((team) => followedIds.has(team.id)));
-      } catch (err) {
-        console.error("Error fetching followed teams:", err);
-        if (!cancelled) setError(err.message || "Failed to load the teams you follow.");
-      } finally {
+    getFollowedTeams(user?.uid)
+      .then((followedTeams) => {
+        if (!cancelled) setTeams(followedTeams);
+      })
+      .catch((err) => {
+        console.error("Couldn't load followed teams:", err);
+        if (!cancelled) setError(err.message || "Couldn't load followed teams.");
+      })
+      .finally(() => {
         if (!cancelled) setLoading(false);
-      }
-    }
+      });
 
-    fetchFollowingPages();
     return () => {
       cancelled = true;
     };
   }, [user?.uid]);
-
-  if (!user?.uid) {
-    return (
-      <>
-        <PageHeader title="Teams you follow" />
-        <EmptyState icon="x" title="Couldn't load followed teams">
-          Your account isn't available. Please sign in again.
-        </EmptyState>
-      </>
-    );
-  }
 
   return (
     <>
@@ -62,18 +43,18 @@ export default function FollowingTeams() {
         <EmptyState icon="x" title="Couldn't load followed teams">
           {error}
         </EmptyState>
-      ) : followingTeams.length === 0 ? (
-        <EmptyState icon="star" title="You aren't following any teams yet">
-          Visit a team and choose Follow team to add it here.
-        </EmptyState>
-      ) : (
+      ) : teams.length ? (
         <ul className="flex flex-col gap-3">
-          {followingTeams.map((team) => (
+          {teams.map((team) => (
             <li key={team.id}>
               <TeamRow team={team} following />
             </li>
           ))}
         </ul>
+      ) : (
+        <EmptyState icon="star" title="You aren't following any teams yet">
+          Visit a team and choose Follow team to add it here.
+        </EmptyState>
       )}
     </>
   );

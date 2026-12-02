@@ -29,8 +29,8 @@ export default function App() {
             <Route path="/teams/:teamId" element={<Team />} />
             <Route path="/Messages" element={<Messages />} />
             <Route path="/Messages/:conversationId" element={<Messages />} />
-            <Route path="/Profile" element={<Profile />} />
             <Route path="/following" element={<FollowingPage />} />
+            <Route path="/Profile" element={<Profile />} />
           </Route>
 
           <Route path="*" element={<NotFound />} />

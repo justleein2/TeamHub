@@ -16,7 +16,7 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const now = Date.now();
 
-const role = "coach"; // Change to "player" to hide the post and pin controls.
+const role = "coach";
 const me = { uid: "me", name: "Alex Johnson" };
 
 const SAMPLE_ANNOUNCEMENTS = [
@@ -38,36 +38,6 @@ const SAMPLE_ANNOUNCEMENTS = [
   },
 ];
 
-const SAMPLE_EVENTS = [
-  {
-    id: "e0",
-    title: "Season opener",
-    location: "Hawk Hill Rink",
-    allDay: false,
-    start: new Date(now - 7 * DAY).toISOString(),
-    end: new Date(now - 7 * DAY + 2 * HOUR).toISOString(),
-    recurring: false,
-  },
-  {
-    id: "e1",
-    title: "Home game vs. Villanova",
-    location: "Hawk Hill Rink",
-    allDay: false,
-    start: new Date(now + 2 * DAY).toISOString(),
-    end: new Date(now + 2 * DAY + 2 * HOUR).toISOString(),
-    recurring: false,
-  },
-  {
-    id: "e2",
-    title: "Team practice",
-    location: "Sweeney Field",
-    allDay: false,
-    start: new Date(now + 4 * DAY).toISOString(),
-    end: new Date(now + 4 * DAY + 90 * 60 * 1000).toISOString(),
-    recurring: true,
-  },
-];
-
 const SAMPLE_ROSTER = [
   { id: "r1", uid: "u1", name: "Jordan Rivera", role: "coach", position: "Head Coach" },
   { id: "r2", uid: "me", name: "Alex Johnson", role: "player", number: 9, position: "Forward" },
@@ -86,37 +56,36 @@ export default function TeamPage() {
   const { teamId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [team, setTeam] = useState(null);
+  const [teamLoad, setTeamLoad] = useState({ teamId: null, team: null, error: "" });
   const [tab, setTab] = useState("updates");
   const [isFollowing, setIsFollowing] = useState(false);
   const [followers, setFollowers] = useState(0);
   const [followBusy, setFollowBusy] = useState(false);
   const [followError, setFollowError] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [announcements, setAnnouncements] = useState(SAMPLE_ANNOUNCEMENTS);
+
+  const loading = teamLoad.teamId !== teamId;
+  const team = teamLoad.teamId === teamId ? teamLoad.team : null;
+  const error = teamLoad.teamId === teamId ? teamLoad.error : "";
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
 
     Promise.all([getTeam(teamId), getFollowedTeamIds(user?.uid)])
-      .then(([t, followedTeamIds]) => {
+      .then(([loadedTeam, followedTeamIds]) => {
         if (cancelled) return;
-        if (!t) {
+        if (!loadedTeam) {
+          setTeamLoad({ teamId, team: null, error: "" });
           navigate("*", { replace: true });
           return;
         }
-        setTeam(t);
-        setFollowers(t.followers ?? 0);
+        setTeamLoad({ teamId, team: loadedTeam, error: "" });
+        setFollowers(loadedTeam.followers ?? 0);
         setIsFollowing(followedTeamIds.includes(teamId));
       })
       .catch((err) => {
         console.error(err);
-        if (!cancelled) setError(err.message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setTeamLoad({ teamId, team: null, error: err.message });
       });
 
     return () => {
@@ -141,24 +110,27 @@ export default function TeamPage() {
     }
   };
 
-  // TODO(backend): Replace with postAnnouncement(teamId, { title, body, pinned, authorId, authorName })
-  // and then reload the list from getAnnouncements(teamId).
   const handlePost = ({ title, body, pinned }) => {
     setAnnouncements((list) => [
-      { id: `a${Date.now()}`, title: title.trim(), body: body.trim(), pinned, authorName: me.name, createdAt: new Date() },
+      {
+        id: `a${Date.now()}`,
+        title: title.trim(),
+        body: body.trim(),
+        pinned,
+        authorName: me.name,
+        createdAt: new Date(),
+      },
       ...list,
     ]);
   };
 
-  // TODO(backend): Replace with setAnnouncementPinned(teamId, id, pinned). Update the list right away,
-  // and reload it from the server if the save fails.
   const handleTogglePin = (id, pinned) => {
-    setAnnouncements((list) => list.map((a) => (a.id === id ? { ...a, pinned } : a)));
+    setAnnouncements((list) => list.map((item) => (item.id === id ? { ...item, pinned } : item)));
   };
 
   if (loading) return <p className="p-6 text-muted">Loading…</p>;
   if (error) return <FormAlert>{error}</FormAlert>;
-  if (!team) return null; // redirect in progress
+  if (!team) return null;
 
   return (
     <>
@@ -166,7 +138,6 @@ export default function TeamPage() {
         <Icon name="arrowLeft" size={16} /> All teams
       </Link>
 
-      {/* Team banner */}
       <section className="relative overflow-hidden rounded-2xl bg-crimson-deep px-6 pb-6 pt-10 text-white sm:px-10 sm:pt-14">
         <img
           src={markWhite}
@@ -183,7 +154,8 @@ export default function TeamPage() {
         </h1>
         <div className="relative mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
           <p className="text-sm text-white/80">
-            <span className="font-semibold tabular-nums text-white">{followers}</span> {followers === 1 ? "fan" : "fans"}
+            <span className="font-semibold tabular-nums text-white">{followers}</span>{" "}
+            {followers === 1 ? "fan" : "fans"}
           </p>
           <button
             onClick={toggleFollow}
@@ -191,7 +163,9 @@ export default function TeamPage() {
             disabled={followBusy}
             className={cx(
               "ml-auto inline-flex h-10 items-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors disabled:opacity-60",
-              isFollowing ? "border border-white/40 text-white hover:bg-white/10" : "bg-white text-crimson hover:bg-white/90",
+              isFollowing
+                ? "border border-white/40 text-white hover:bg-white/10"
+                : "bg-white text-crimson hover:bg-white/90",
             )}
           >
             <Icon name={isFollowing ? "check" : "star"} size={16} />
@@ -205,22 +179,21 @@ export default function TeamPage() {
         )}
       </section>
 
-      {/* Tabs */}
       <div role="tablist" aria-label="Team sections" className="mt-6 flex gap-1 overflow-x-auto border-b border-line">
-        {TABS.map((tb) => (
+        {TABS.map((item) => (
           <button
-            key={tb.id}
+            key={item.id}
             role="tab"
-            id={`tab-${tb.id}`}
-            aria-selected={tab === tb.id}
-            aria-controls={`panel-${tb.id}`}
-            onClick={() => setTab(tb.id)}
+            id={`tab-${item.id}`}
+            aria-selected={tab === item.id}
+            aria-controls={`panel-${item.id}`}
+            onClick={() => setTab(item.id)}
             className={cx(
               "-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-[15px] font-medium",
-              tab === tb.id ? "border-crimson text-ink" : "border-transparent text-muted hover:text-ink",
+              tab === item.id ? "border-crimson text-ink" : "border-transparent text-muted hover:text-ink",
             )}
           >
-            {tb.label}
+            {item.label}
           </button>
         ))}
       </div>
@@ -234,13 +207,14 @@ export default function TeamPage() {
             onTogglePin={handleTogglePin}
           />
         )}
-        {/* TODO(backend): replace with a real team-admin check, e.g. team.admins?.includes(user.uid) */}
         {tab === "schedule" && <Schedule teamId={teamId} canManage={role === "coach"} />}
         {tab === "roster" && <Roster roster={SAMPLE_ROSTER} me={me} />}
         {tab === "about" && (
           <div className="max-w-prose">
             <h2 className="mb-2 text-xl font-semibold">About the team</h2>
-            <p className="whitespace-pre-line text-ink/90">{team.description || "This team hasn't added a description yet."}</p>
+            <p className="whitespace-pre-line text-ink/90">
+              {team.description || "This team hasn't added a description yet."}
+            </p>
           </div>
         )}
       </div>
@@ -255,8 +229,13 @@ function Updates({ announcements, canPost, onPost, onTogglePin }) {
     <div className="flex max-w-3xl flex-col gap-4">
       {canPost && <Composer onPost={onPost} />}
       {sorted.length ? (
-        sorted.map((a) => (
-          <AnnouncementCard key={a.id} item={a} canPin={canPost} onTogglePin={() => onTogglePin(a.id, !a.pinned)} />
+        sorted.map((item) => (
+          <AnnouncementCard
+            key={item.id}
+            item={item}
+            canPin={canPost}
+            onTogglePin={() => onTogglePin(item.id, !item.pinned)}
+          />
         ))
       ) : (
         <EmptyState icon="megaphone" title="No announcements yet">
@@ -273,21 +252,14 @@ function Composer({ onPost }) {
   const [body, setBody] = useState("");
   const [pinned, setPinned] = useState(false);
   const [error, setError] = useState("");
-  // TODO(backend): Add `const [busy, setBusy] = useState(false);` and pass `loading={busy}` to the
-  // "Post announcement" <Button>.
 
-  const submit = (e) => {
-    e.preventDefault();
+  const submit = (event) => {
+    event.preventDefault();
     if (!title.trim() || !body.trim()) {
       setError("Add a title and a message before posting.");
       return;
     }
     setError("");
-    // TODO(backend): Make this async and wrap the post in try/catch/finally:
-    //   setBusy(true);
-    //   try { await postAnnouncement(teamId, { title, body, pinned, authorId, authorName }); ... }
-    //   catch (err) { setError("Couldn't post the announcement. Please try again."); }
-    //   finally { setBusy(false); }
     onPost({ title, body, pinned });
     setTitle("");
     setBody("");
@@ -295,7 +267,7 @@ function Composer({ onPost }) {
     setOpen(false);
   };
 
-  if (!open)
+  if (!open) {
     return (
       <button
         onClick={() => setOpen(true)}
@@ -305,13 +277,19 @@ function Composer({ onPost }) {
         Post an announcement to the team
       </button>
     );
+  }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4 rounded-xl border border-crimson/40 bg-surface p-5">
-      <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} autoFocus />
-      <TextAreaField label="Message" value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} rows={4} />
+      <TextField label="Title" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} autoFocus />
+      <TextAreaField label="Message" value={body} onChange={(event) => setBody(event.target.value)} maxLength={2000} rows={4} />
       <label className="flex items-center gap-2.5 text-sm">
-        <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} className="size-4 accent-[var(--crimson)]" />
+        <input
+          type="checkbox"
+          checked={pinned}
+          onChange={(event) => setPinned(event.target.checked)}
+          className="size-4 accent-[var(--crimson)]"
+        />
         Pin to the top of the team feed
       </label>
       {error && <FormAlert>{error}</FormAlert>}
@@ -327,38 +305,38 @@ function Composer({ onPost }) {
 
 function Roster({ roster, me: currentUser }) {
   const navigate = useNavigate();
-  if (!roster.length)
+  if (!roster.length) {
     return (
       <EmptyState icon="teams" title="No roster yet">
         Players added by the coach will appear here.
       </EmptyState>
     );
+  }
 
-  const coaches = roster.filter((r) => r.role === "coach");
-  const players = roster.filter((r) => r.role !== "coach").sort((a, b) => Number(a.number ?? 999) - Number(b.number ?? 999));
+  const coaches = roster.filter((member) => member.role === "coach");
+  const players = roster
+    .filter((member) => member.role !== "coach")
+    .sort((a, b) => Number(a.number ?? 999) - Number(b.number ?? 999));
 
-  const message = () => {
-    // TODO(backend): Find or create the conversation first, then open it:
-    //   const id = await openDirectConversation(me, { uid: r.uid, name: r.name });
-    //   navigate(`/Messages/${id}`);
-    // (make this handler async and take the roster entry `r` as an argument).
-    navigate("/Messages");
-  };
-
+  const message = () => navigate("/Messages");
   const group = (title, rows) =>
     rows.length ? (
       <section className="mb-8">
         <h2 className="mb-3 text-xl font-semibold">{title}</h2>
         <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-          {rows.map((r) => (
-            <li key={r.id} className="flex items-center gap-4 px-4 py-3">
-              <span className="w-8 text-center font-serif text-lg font-semibold tabular-nums text-crimson-ink">{r.number ?? ""}</span>
-              <Avatar name={r.name} />
+          {rows.map((member) => (
+            <li key={member.id} className="flex items-center gap-4 px-4 py-3">
+              <span className="w-8 text-center font-serif text-lg font-semibold tabular-nums text-crimson-ink">
+                {member.number ?? ""}
+              </span>
+              <Avatar name={member.name} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{r.name}</p>
-                <p className="truncate text-sm text-muted">{r.position ?? (r.role === "coach" ? "Coach" : "Player")}</p>
+                <p className="truncate font-medium">{member.name}</p>
+                <p className="truncate text-sm text-muted">
+                  {member.position ?? (member.role === "coach" ? "Coach" : "Player")}
+                </p>
               </div>
-              {r.uid && r.uid !== currentUser.uid && (
+              {member.uid && member.uid !== currentUser.uid && (
                 <Button variant="secondary" size="sm" onClick={message}>
                   <Icon name="message" size={16} /> Message
                 </Button>
