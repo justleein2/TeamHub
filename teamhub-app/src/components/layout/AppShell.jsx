@@ -3,6 +3,7 @@ import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-route
 import { useAuth } from "../../context/AuthContext";
 import { cx } from "../../lib/format";
 import Icon from "../ui/Icon";
+import ThemeToggle from "../ui/ThemeToggle";
 import { Avatar, SjuMark, Wordmark } from "../ui/misc";
 
 const NAV = [
@@ -89,6 +90,9 @@ export default function AppShell() {
         </nav>
 
         <div className="mt-auto border-t border-white/10 p-4">
+          <div className="mb-4">
+            <ThemeToggle />
+          </div>
           <div className="flex items-center gap-3">
             <Avatar name={displayName || "?"} size={38} />
             <div className="min-w-0 flex-1">
@@ -112,13 +116,16 @@ export default function AppShell() {
           <SjuMark tone="white" className="w-6" />
           <span className="font-serif text-lg font-semibold">TeamHub</span>
         </span>
-        <button
-          onClick={handleSignOut}
-          className="rounded-lg p-2 text-white/70 hover:bg-white/10"
-          aria-label="Sign out"
-        >
-          <Icon name="logout" size={18} />
-        </button>
+        <span className="flex items-center gap-1">
+          <ThemeToggle compact />
+          <button
+            onClick={handleSignOut}
+            className="rounded-lg p-2 text-white/70 hover:bg-white/10"
+            aria-label="Sign out"
+          >
+            <Icon name="logout" size={18} />
+          </button>
+        </span>
       </header>
 
       <main className="min-w-0 px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">

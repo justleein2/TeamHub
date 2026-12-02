@@ -71,7 +71,7 @@ export function EventItem({ event, teamName, color }) {
       className="flex overflow-hidden rounded-xl border border-line bg-surface"
       style={color ? { borderLeft: `5px solid ${color}` } : undefined}
     >
-      <div className="flex w-[72px] shrink-0 flex-col items-center justify-center border-r border-dashed border-line bg-crimson-soft py-3 text-crimson-ink">
+      <div className="flex w-[72px] shrink-0 flex-col items-center justify-center border-r border-dashed border-line bg-date py-3 text-date-ink">
         <span className="text-xs font-semibold">{d.weekday}</span>
         <span className="font-serif text-[26px] leading-none font-semibold">{d.day}</span>
         <span className="text-xs font-medium">{d.month}</span>
