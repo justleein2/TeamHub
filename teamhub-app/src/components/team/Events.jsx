@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import Icon from "../ui/Icon";
 import { FormAlert, TextAreaField, TextField } from "../ui/Field";
 import { EventItem } from "./TeamBits";
-import { cx } from "../../lib/format";
+import { cx, eventColor } from "../../lib/format";
 import { db } from "../../firebase";
 import Button from "../../components/ui/Button";
 import { addDoc, collection, deleteDoc, deleteField, doc, onSnapshot, orderBy, query, updateDoc } from "firebase/firestore";
+// TODO: Comments 
+
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; 
@@ -33,11 +35,11 @@ const rowBtn =
 
 // One event, plus Edit / Remove buttons for admins. EventItem renders an <li>, so it is wrapped in its own <ul>.
 function EventRow({ event, onEdit, onRemove }) {
-  if (!onEdit && !onRemove) return <EventItem event={event} teamName={event.teamName} />;
+  if (!onEdit && !onRemove) return <EventItem event={event} teamName={event.teamName} teamId={event.teamId} color={eventColor(event)} />;
   return (
     <li className="flex items-start gap-2">
       <ul className="min-w-0 flex-1 list-none">
-        <EventItem event={event} teamName={event.teamName} />
+        <EventItem event={event} teamName={event.teamName} teamId={event.teamId} color={eventColor(event)} />
       </ul>
       <div className="flex shrink-0 gap-2">
         {onEdit && (
@@ -87,6 +89,14 @@ export function CalendarView({ events, onEdit, onRemove, large = false }) {
     setMonth(new Date(year, m + delta, 1));
     setSelected(null);
   };
+    const goToday = () => {
+    const now = new Date();
+    setMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+    setSelected(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+  };
+
+  const now = new Date();
+  const onCurrentMonth = year === now.getFullYear() && m === now.getMonth();
 
   return (
     <div>
@@ -95,11 +105,26 @@ export function CalendarView({ events, onEdit, onRemove, large = false }) {
           {month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
         </h2>
         <div className="flex gap-1">
-          <button onClick={() => shift(-1)} aria-label="Previous month" className="rounded-lg border border-line px-3 py-1.5 text-sm hover:border-crimson">
-            ←
+          <button
+            onClick={() => shift(-1)}
+            aria-label="Previous month"
+            className="flex items-center px-3 py-1.5 hover:bg-surface-sunk hover:text-crimson-ink"
+          >
+            <Icon name="arrowLeft" size={16} />
           </button>
-          <button onClick={() => shift(1)} aria-label="Next month" className="rounded-lg border border-line px-3 py-1.5 text-sm hover:border-crimson">
-            →
+          <button
+            onClick={goToday}
+            disabled={onCurrentMonth && selected && dayKey(selected) === todayKey}
+            className="border-x border-line px-3 py-1.5 font-medium hover:bg-surface-sunk hover:text-crimson-ink disabled:text-muted disabled:hover:bg-transparent"
+          >
+            Today
+          </button>
+          <button
+            onClick={() => shift(1)}
+            aria-label="Next month"
+            className="flex items-center px-3 py-1.5 hover:bg-surface-sunk hover:text-crimson-ink"
+          >
+            <Icon name="arrowRight" size={16} />
           </button>
         </div>
       </div>
@@ -146,10 +171,10 @@ export function CalendarView({ events, onEdit, onRemove, large = false }) {
                       className="w-full truncate rounded-sm px-1 text-left text-[11px] text-ink"
                       style={{
                         borderLeft: `3px solid ${e.teamColor ?? "var(--crimson)"}`,
-                        background: e.teamColor ? `${e.teamColor}22` : undefined,
+                        background: `color-mix(in srgb, ${e.teamColor ?? "var(--crimson)"} 13%, transparent)`,
                       }}
                     >
-                      {e.title}
+                      {e.title}{e.visibility === "team" && " - Team Event"}
                     </span>
                   ))
                 : count > 0 && (
@@ -195,7 +220,9 @@ function EventForm({ initial, onSave, onCancel }) {
   const [end, setEnd] = useState(initial?.end ? toInputValue(initial.end, initial.allDay) : "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [visibility, setVisibility] = useState(initial ? (initial.visibility ?? "public") : "team");
 
+  // All Day Events
   const toggleAllDay = (checked) => {
     setAllDay(checked);
     // date and datetime-local inputs use different value formats, so clear them when switching
@@ -224,6 +251,7 @@ function EventForm({ initial, onSave, onCancel }) {
         location: location.trim(),
         description: description.trim(),
         allDay,
+        visibility,
         ...(!initial && { recurring: false }), // keep the existing flag when editing
         start: startDate.toISOString(),
         ...(endDate && { end: endDate.toISOString() }),
@@ -255,6 +283,12 @@ function EventForm({ initial, onSave, onCancel }) {
           <input type={allDay ? "date" : "datetime-local"} value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} className={inputCls} />
         </label>
       </div>
+      <label className="flex items-center gap-2.5 text-sm">
+      <input type="checkbox" checked={visibility === "team"}
+            onChange={(e) => setVisibility(e.target.checked ? "team" : "public")}
+            className="size-4 accent-[var(--crimson)]" />
+        Team only (roster members)
+      </label>
       <TextAreaField label="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} rows={3} />
       {error && <FormAlert>{error}</FormAlert>}
       <div className="flex justify-end gap-2">
@@ -285,7 +319,7 @@ export default function Schedule({ teamId, canManage = false }) {
     const q = query(collection(db, "teams", teamId, "events"), orderBy("start"));
     const unsub = onSnapshot(
       q,
-      (snap) => setEvents(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (snap) => setEvents(snap.docs.map((d) => ({ id: d.id, teamId, ...d.data() }))),
       (err) => {
         console.error("events listener failed:", err);
         setEvents([]);

@@ -1,4 +1,4 @@
-// Title shown for a conversation: its own title (team chats), else the other people's names.
+// Title shown for a conversation
 export function titleFor(c, myUid) {
   if (c.title) return c.title;
   const others = (c.participants ?? [])

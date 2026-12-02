@@ -365,7 +365,6 @@ const handleDeleteAnnouncement = async (announcementId) => {
             admins={team.admins ?? []}
             teamId={teamId}
             canManage={isAdmin}
-            onChange={loadRoster}
           />
         )}
         {tab === "chat" && isMember && (

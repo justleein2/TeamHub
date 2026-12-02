@@ -1,6 +1,4 @@
-// Sports and clubs a team can belong to. The ids are what gets stored in
-// teams.org, so they match the lists in the old ActivitySelect.jsx exactly.
-
+// List of Sports Teams at SJU
 export const SPORTS_TEAMS = [
   { id: "baseball", name: "Baseball" },
   { id: "basketball", name: "Basketball" },
@@ -27,6 +25,7 @@ export const SPORTS_TEAMS = [
   { id: "other", name: "Other" },
 ];
 
+// List of Clubs at SJU
 export const SCHOOL_CLUBS = [
   { id: "accounting", name: "Accounting" },
   { id: "african-caribbean", name: "African & Caribbean Students" },
@@ -78,6 +77,7 @@ export const SCHOOL_CLUBS = [
   { id: "other", name: "Other" },
 ];
 
+// Returns acticity ids into readable team names 
 export function activityName(orgCat, id) {
   const list = orgCat === "club" ? SCHOOL_CLUBS : SPORTS_TEAMS;
   return list.find((a) => a.id === id)?.name ?? id;

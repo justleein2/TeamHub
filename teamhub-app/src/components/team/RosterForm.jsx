@@ -11,9 +11,6 @@ const inputCls = "h-10 w-full rounded-lg border border-line bg-surface px-3 text
 export default function RosterForm({ initial, existingUids = [], onSave, onCancel , initialAdmin, initialCanPost}) {
   const [uid, setUid] = useState(initial?.uid ?? null);
   const [username, setUsername] = useState(initial?.username ?? null);
-  const [linkedLabel, setLinkedLabel] = useState(
-    initial?.uid ? (initial.username ? `@${initial.username}` : initial.email || "an account") : ""
-  );
   const [name, setName] = useState(initial?.name ?? "");
   const [email, setEmail] = useState(initial?.email ?? "");
   const [role, setRole] = useState(initial?.role ?? "player");
@@ -25,6 +22,9 @@ export default function RosterForm({ initial, existingUids = [], onSave, onCance
   const [admin, setAdmin] = useState(initialAdmin);
   const [canPost, setCanPost] = useState(initialAdmin || initialCanPost);  
   const [contactable, setContactable] = useState(initial?.contactable === true);
+  const [linkedLabel, setLinkedLabel] = useState(
+    initial?.uid ? (initial.username ? `@${initial.username}` : initial.email || "an account") : ""
+  );
 
   // Quick add: fill the form from a user found in search.
   const pickUser = (u) => {

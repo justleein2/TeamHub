@@ -5,6 +5,7 @@ import { cx } from "../../lib/format";
 import Icon from "../ui/Icon";
 import { Avatar, SjuMark, Wordmark } from "../ui/misc";
 
+// Tool bar Navigation
 const NAV = [
   { to: "/", label: "Home", icon: "home", end: true },
   { to: "/Teams", label: "Teams", icon: "teams" },
@@ -13,8 +14,7 @@ const NAV = [
   { to: "/Profile", label: "Profile", icon: "user" },
 ];
 
-// Small full-screen spinner shown while Firebase works out who is signed in.
-// If you already have a <Spinner /> in components/ui, import that instead.
+// Spinner shown while Firebase loads data.
 function Spinner() {
   return (
     <div className="flex min-h-dvh items-center justify-center" role="status" aria-label="Loading">
@@ -23,8 +23,7 @@ function Spinner() {
   );
 }
 
-// Guards the signed-in pages: waits for auth, sends signed-out visitors to /Login
-// (remembering where they were headed), otherwise renders the normal layout.
+// Guards the signed-in pages
 export function RequireAuth() {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -33,10 +32,12 @@ export function RequireAuth() {
 
   if (loading) return <Spinner />;
   
+  // If user is not logged in Nav to Login page
   if (!user) {
     return <Navigate to="/Login" replace state={{ from: location.pathname }} />;
   }
 
+  // Return if logged in
   return <AppShell />;
 }
 
@@ -47,6 +48,7 @@ export default function AppShell() {
   const { pathname } = useLocation();
   const wide = pathname.toLowerCase().startsWith("/schedule");
 
+  // Sign user out 
   const handleSignOut = async () => {
     try {
       setSignOutError("");

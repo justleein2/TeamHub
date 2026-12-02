@@ -4,29 +4,43 @@ import { inputClass } from "../ui/Field";
 import { cx, fullName } from "../../lib/format";
 import useUserSearch from "../../hooks/useUserSearch";
 
-export default function UserSearch({ id, onSelect, excludeIds = [], onlyUids = null, emptyText = "No users found", placeholder = "Search by name or username", invalid, autoFocus = false }) {
+// Search User 
+export default function UserSearch({ id, onSelect, excludeIds = [], onlyUids = null, placeholder = "Search by name or username", invalid, autoFocus = false }) {
   const [term, setTerm] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const { results, loading } = useUserSearch(term);
+  
+  // Returns users who should be in the user's dropdown
   const visible = results.filter(
-    (u) => !excludeIds.includes(u.id) && (!onlyUids || onlyUids.includes(u.uid))
+    // Dropes users in Exclude list 
+    (u) => !excludeIds.includes(u.id) && 
+    // Checks Allow List 
+    (!onlyUids || onlyUids.includes(u.uid))
   );
   
+  // Handle selected user from drop down
   const pick = (u) => {
     onSelect(u);
     setTerm("");
     setActive(0);
   };
 
+  // Allows for key actions 
   const onKeyDown = (e) => {
+    // If emplty retun blank 
     if (!visible.length) return;
+    // Scroll down using keys 
     if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((i) => (i + 1) % visible.length); }
+    // Scroll up using keys 
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => (i - 1 + visible.length) % visible.length); }
+    // Select name 
     else if (e.key === "Enter") { e.preventDefault(); pick(visible[active]); }
+    // Exit Search
     else if (e.key === "Escape") setOpen(false);
   };
 
+  // Display Search Results if true 
   const showList = open && term.trim().length >= 2;
 
   return (

@@ -1,8 +1,11 @@
 import {
   addDoc,
+  arrayRemove,
+  arrayUnion,
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   limit,
   orderBy,
@@ -40,6 +43,11 @@ const rosterRef = (teamId) =>
 
 const memberRef = (teamId, memberId) =>
   doc(db, TEAMS_COLLECTION, teamId, ROSTER_COLLECTION, memberId);
+
+// Keep teams/{teamId}.members (uid list) in sync with the roster
+const teamRef = (teamId) => doc(db, TEAMS_COLLECTION, teamId);
+const addToMembers = (teamId, uid) => uid && updateDoc(teamRef(teamId), { members: arrayUnion(uid) });
+const removeFromMembers = (teamId, uid) => uid && updateDoc(teamRef(teamId), { members: arrayRemove(uid) });
 
 const requireUser = () => {
   if (!auth.currentUser) throw new Error("You must be logged in to edit the roster.");
@@ -130,6 +138,7 @@ export async function addRosterMember(teamId, input) {
     addedAt: serverTimestamp(),
   });
 
+  await addToMembers(teamId, uid);
   return ref.id;
 }
 
@@ -145,16 +154,25 @@ export async function updateRosterMember(teamId, memberId, input) {
 
   await assertNotOnRoster(teamId, { ...link, email: member.email }, memberId);
 
+  const oldUid = (await getDoc(memberRef(teamId, memberId))).data()?.uid ?? null;
+
   await updateDoc(memberRef(teamId, memberId), {
     ...member,
     ...link,
     editedAt: serverTimestamp(),
   });
+
+  if (link.uid !== undefined && link.uid !== oldUid) {
+    await removeFromMembers(teamId, oldUid);
+    await addToMembers(teamId, link.uid);
+  }
 }
 
 
 // Remove from roster.
 export async function removeRosterMember(teamId, memberId) {
   requireUser();
+  const uid = (await getDoc(memberRef(teamId, memberId))).data()?.uid;
   await deleteDoc(memberRef(teamId, memberId));
+  await removeFromMembers(teamId, uid);
 }
