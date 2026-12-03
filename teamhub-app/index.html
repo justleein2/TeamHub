@@ -8,6 +8,13 @@
     <meta name="theme-color" content="#9e1b32" />
     <meta name="description" content="TeamHub keeps Saint Joseph's University club teams, players, and fans in one place." />
     <title>TeamHub · Saint Joseph's University</title>
+    <script>
+      // Apply the saved light/dark choice before the page draws (see src/lib/theme.js).
+      try {
+        var t = localStorage.getItem("teamhub-theme");
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

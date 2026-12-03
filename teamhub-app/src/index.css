@@ -47,6 +47,10 @@
   --crimson-soft: #f8e9ec;
   --crimson-ink: #9e1b32; /* crimson used as text on the page background */
 
+  /* Date box on event cards ("Coming up", schedules) */
+  --date-bg: #f8e9ec;
+  --date-ink: #9e1b32;
+
   /* Seal gold: used only for pinned / highlighted things (not part of the Radix file) */
   --gold: #b9862a;
   --gold-soft: #f7eedb;
@@ -65,13 +69,18 @@
   color-scheme: light;
 }
 
+/* Dark mode. The theme switch in the sidebar sets data-theme on <html>:
+   "light" or "dark" force a theme; no attribute means "follow the device". */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --crimson: #b8243f;
-    --crimson-strong: #9e1b32;
-    --crimson-deep: #5a0f1d;
+  :root:not([data-theme="light"]) {
+    /* Same SJU crimson as light mode for the sidebar, banners and buttons */
+    --crimson: #9e1b32;
+    --crimson-strong: #b8243f;
+    --crimson-deep: #9e1b32;
     --crimson-soft: #3a1219;
-    --crimson-ink: #f08a9b;
+    --crimson-ink: #f08a9b; /* lighter crimson so text stays readable on dark backgrounds */
+    --date-bg: #9e1b32; /* solid SJU crimson date boxes, not maroon */
+    --date-ink: #ffffff;
 
     --gold: #e0b354;
     --gold-soft: #3a2f17;
@@ -90,12 +99,40 @@
   }
 }
 
+:root[data-theme="dark"] {
+  /* Same SJU crimson as light mode for the sidebar, banners and buttons */
+  --crimson: #9e1b32;
+  --crimson-strong: #b8243f;
+  --crimson-deep: #9e1b32;
+  --crimson-soft: #3a1219;
+  --crimson-ink: #f08a9b; /* lighter crimson so text stays readable on dark backgrounds */
+  --date-bg: #9e1b32; /* solid SJU crimson date boxes, not maroon */
+  --date-ink: #ffffff;
+
+  --gold: #e0b354;
+  --gold-soft: #3a2f17;
+
+  --page: #121417;
+  --surface: #1b1e22;
+  --surface-sunk: #24282d;
+  --line: #30353b;
+  --ink: #eceef0;
+  --muted: #a3a9b0;
+
+  --success: #5cbf87;
+  --danger: #ff8a7a;
+
+  color-scheme: dark;
+}
+
 @theme inline {
   --color-crimson: var(--crimson);
   --color-crimson-strong: var(--crimson-strong);
   --color-crimson-deep: var(--crimson-deep);
   --color-crimson-soft: var(--crimson-soft);
   --color-crimson-ink: var(--crimson-ink);
+  --color-date: var(--date-bg);
+  --color-date-ink: var(--date-ink);
   --color-gold: var(--gold);
   --color-gold-soft: var(--gold-soft);
   --color-page: var(--page);
