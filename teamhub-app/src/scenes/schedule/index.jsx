@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { CalendarView } from "../../components/team/Events";
 import { EventItem } from "../../components/team/TeamBits";
 import { getAllTeamEvents, getFollowedTeamIds, getTeams } from "../../firestore/Teams";
-import { cx } from "../../lib/format";
+import { cx, eventColor } from "../../lib/format";
 import { PageHeader } from "../../components/ui/misc";
 import { useAuth } from "../../context/AuthContext";
 
@@ -85,7 +85,7 @@ export default function Schedule() {
 
   const shownEvents = events
     .filter((e) => shownIds.has(e.teamId))
-    .map((e) => ({ ...e, teamColor: colorOf[e.teamId] }));
+    .map((e) => ({ ...e, teamColor: eventColor(e), dotColor: colorOf[e.teamId] }));
   const upcoming = shownEvents.filter((e) => new Date(e.end ?? e.start).getTime() >= now);
 
   return (
@@ -132,7 +132,7 @@ export default function Schedule() {
           ) : upcoming.length ? (
             <ul className="flex flex-col gap-3">
               {upcoming.map((e) => (
-                <EventItem key={`${e.teamId}-${e.id}`} event={e} teamName={e.teamName} color={e.teamColor} />            ))}
+                <EventItem key={`${e.teamId}-${e.id}`} event={e} teamName={e.teamName} teamId={e.teamId} color={e.teamColor} />))}
             </ul>
           ) : (
             <p className="text-muted">No upcoming events.</p>

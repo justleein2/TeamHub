@@ -3,7 +3,10 @@ import { Avatar, EmptyState } from "../ui/misc";
 import { cx, relativeTime } from "../../lib/format";
 import { titleFor } from "./conversationTitle";
 
-export default function ConversationList({ conversations, activeId, uid }) {
+// Displays current conversations user is in
+export default function ConversationList({ conversations, activeId, uid, emptyTitle = "No conversations yet" }) {
+  
+  // If DB returns 0 conversations
   if (!conversations.length) {
     return (
       <div className="p-4">
@@ -14,11 +17,13 @@ export default function ConversationList({ conversations, activeId, uid }) {
     );
   }
 
+  // Else load conversations
   return (
     <ul>
       {conversations.map((c) => {
         const title = titleFor(c, uid);
         return (
+          // Open selected conversation
           <li key={c.id}>
             <Link
               to={`/Messages/${c.id}`}

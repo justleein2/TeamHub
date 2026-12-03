@@ -64,21 +64,44 @@ export function TeamRow({ team, following }) {
 }
 
 /** One schedule item with a ticket-stub date block. */
-export function EventItem({ event, teamName, color }) {
+export function EventItem({ event, teamName, teamId, color }) {
   const d = eventDay(event.start, event.allDay);
   return (
     <li
       className="flex overflow-hidden rounded-xl border border-line bg-surface"
       style={color ? { borderLeft: `5px solid ${color}` } : undefined}
     >
-      <div className="flex w-[72px] shrink-0 flex-col items-center justify-center border-r border-dashed border-line bg-crimson-soft py-3 text-crimson-ink">
+      <div className="flex w-[72px] shrink-0 flex-col items-center justify-center border-r border-dashed border-line bg-date py-3 text-date-ink">
         <span className="text-xs font-semibold">{d.weekday}</span>
         <span className="font-serif text-[26px] leading-none font-semibold">{d.day}</span>
         <span className="text-xs font-medium">{d.month}</span>
       </div>
       <div className="min-w-0 flex-1 px-4 py-3">
-        {teamName && <p className="text-xs font-semibold text-crimson-ink">{teamName}</p>}
-        <p className="font-semibold">{event.title}</p>
+        {/* Team name (links to the team when we know its id) */}
+        {teamName && (
+          teamId ? (
+            <Link
+              to={`/teams/${teamId}`}
+              className="text-xs font-semibold text-crimson-ink hover:underline"
+            >
+              {teamName}
+            </Link>
+          ) : (
+            <p className="text-xs font-semibold text-crimson-ink">{teamName}</p>
+          )
+        )}
+
+        {/* Event title (links to the event page) */}
+        {teamId && event.id ? (
+          <Link
+            to={`/teams/${teamId}/events/${event.id}`}
+            className="block font-semibold hover:text-crimson-ink hover:underline"
+          >
+            {event.title}{event.visibility === "team" && " - Team Event"}
+          </Link>
+        ) : (
+          <p className="font-semibold">{event.title}{event.visibility === "team" && " - Team Event"}</p>
+        )}
         <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
           <span className="inline-flex items-center gap-1.5">
             <Icon name="clock" size={14} />

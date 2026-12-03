@@ -6,21 +6,30 @@ import { Avatar } from "../ui/misc";
 import { cx } from "../../lib/format";
 import { titleFor } from "./conversationTitle";
 
+// Open Convesation selected in messages or team page 
 export default function Thread({ conversation, messages, onSend, uid, showBack = true }) {
   const [draft, setDraft] = useState("");
   const endRef = useRef(null);
 
+  // Show Newest message without reloading page
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [messages]);
 
+  // Add Message to Thread
   const submit = (e) => {
+
+    // Stop full page submit
     e.preventDefault();
+
+    // Exclude blank messages 
     if (!draft.trim()) return;
+
     onSend(draft);
     setDraft("");
   };
 
+  // Conversation Title ( DMs Names, GC Team Names )
   const title = titleFor(conversation, uid);
 
   return (
@@ -35,6 +44,7 @@ export default function Thread({ conversation, messages, onSend, uid, showBack =
         <p className="truncate font-semibold">{title}</p>
       </header>
 
+      {/* Message list */}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
         {messages.length ? (
           <ol className="flex flex-col gap-2">
@@ -46,6 +56,7 @@ export default function Thread({ conversation, messages, onSend, uid, showBack =
                   {showName && <span className="mb-0.5 px-1 text-xs font-semibold text-muted">{m.senderName}</span>}
                   <p
                     className={cx(
+                      // pre-line keeps the line breaks typed with Shift+Enter
                       "whitespace-pre-line rounded-2xl px-3.5 py-2 text-[15px]",
                       mine ? "rounded-br-md bg-crimson text-white" : "rounded-bl-md border border-line bg-surface lg:bg-surface-sunk lg:border-transparent",
                     )}
@@ -72,6 +83,7 @@ export default function Thread({ conversation, messages, onSend, uid, showBack =
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
+            // If Enter Send Message 
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               e.currentTarget.form?.requestSubmit();

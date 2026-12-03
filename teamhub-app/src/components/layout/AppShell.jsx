@@ -1,21 +1,21 @@
 import { useState } from "react";
-import { Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { cx } from "../../lib/format";
 import Icon from "../ui/Icon";
+import ThemeToggle from "../ui/ThemeToggle";
 import { Avatar, SjuMark, Wordmark } from "../ui/misc";
 
+// Tool bar Navigation
 const NAV = [
   { to: "/", label: "Home", icon: "home", end: true },
   { to: "/Teams", label: "Teams", icon: "teams" },
-  { to: "/following", label: "Following", icon: "star" },
   { to: "/Messages", label: "Messages", icon: "message" },
   { to: "/Schedule", label: "Schedule", icon: "calendar" },
   { to: "/Profile", label: "Profile", icon: "user" },
 ];
 
-// Small full-screen spinner shown while Firebase works out who is signed in.
-// If you already have a <Spinner /> in components/ui, import that instead.
+// Spinner shown while Firebase loads data.
 function Spinner() {
   return (
     <div className="flex min-h-dvh items-center justify-center" role="status" aria-label="Loading">
@@ -24,18 +24,19 @@ function Spinner() {
   );
 }
 
-// Guards the signed-in pages: waits for auth, sends signed-out visitors to /Login
-// (remembering where they were headed), otherwise renders the normal layout.
+// Guards the signed-in pages
 export function RequireAuth() {
   const { user, loading } = useAuth();
   const location = useLocation();
 
   if (loading) return <Spinner />;
   
+  // If user is not logged in Nav to Login page
   if (!user) {
     return <Navigate to="/Login" replace state={{ from: location.pathname }} />;
   }
 
+  // Return if logged in
   return <AppShell />;
 }
 
@@ -46,6 +47,7 @@ export default function AppShell() {
   const { pathname } = useLocation();
   const wide = pathname.toLowerCase().startsWith("/schedule");
 
+  // Sign user out 
   const handleSignOut = async () => {
     try {
       setSignOutError("");
@@ -89,11 +91,18 @@ export default function AppShell() {
         </nav>
 
         <div className="mt-auto border-t border-white/10 p-4">
+          <div className="mb-4">
+            <ThemeToggle />
+          </div>
           <div className="flex items-center gap-3">
-            <Avatar name={displayName || "?"} size={38} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{displayName}</p>
-            </div>
+            <Link
+              to="/Profile"
+              className="-m-1.5 flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1.5 transition-colors hover:bg-white/10"
+              title="View your profile"
+            >
+              <Avatar name={displayName || "?"} size={38} />
+              <p className="min-w-0 flex-1 truncate text-sm font-semibold">{displayName}</p>
+            </Link>
             <button
               onClick={handleSignOut}
               className="rounded-lg p-2 text-white/60 hover:bg-white/10 hover:text-white"
@@ -112,13 +121,16 @@ export default function AppShell() {
           <SjuMark tone="white" className="w-6" />
           <span className="font-serif text-lg font-semibold">TeamHub</span>
         </span>
-        <button
-          onClick={handleSignOut}
-          className="rounded-lg p-2 text-white/70 hover:bg-white/10"
-          aria-label="Sign out"
-        >
-          <Icon name="logout" size={18} />
-        </button>
+        <span className="flex items-center gap-1">
+          <ThemeToggle compact />
+          <button
+            onClick={handleSignOut}
+            className="rounded-lg p-2 text-white/70 hover:bg-white/10"
+            aria-label="Sign out"
+          >
+            <Icon name="logout" size={18} />
+          </button>
+        </span>
       </header>
 
       <main className="min-w-0 px-4 pb-28 pt-6 sm:px-6 lg:px-10 lg:pb-12 lg:pt-10">
@@ -131,7 +143,7 @@ export default function AppShell() {
       {/* Mobile tab bar */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {NAV.map((item) => (
           <NavLink

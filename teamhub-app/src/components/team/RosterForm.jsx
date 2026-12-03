@@ -11,9 +11,6 @@ const inputCls = "h-10 w-full rounded-lg border border-line bg-surface px-3 text
 export default function RosterForm({ initial, existingUids = [], onSave, onCancel , initialAdmin, initialCanPost}) {
   const [uid, setUid] = useState(initial?.uid ?? null);
   const [username, setUsername] = useState(initial?.username ?? null);
-  const [linkedLabel, setLinkedLabel] = useState(
-    initial?.uid ? (initial.username ? `@${initial.username}` : initial.email || "an account") : ""
-  );
   const [name, setName] = useState(initial?.name ?? "");
   const [email, setEmail] = useState(initial?.email ?? "");
   const [role, setRole] = useState(initial?.role ?? "player");
@@ -24,6 +21,10 @@ export default function RosterForm({ initial, existingUids = [], onSave, onCance
   const [busy, setBusy] = useState(false);
   const [admin, setAdmin] = useState(initialAdmin);
   const [canPost, setCanPost] = useState(initialAdmin || initialCanPost);  
+  const [contactable, setContactable] = useState(initial?.contactable === true);
+  const [linkedLabel, setLinkedLabel] = useState(
+    initial?.uid ? (initial.username ? `@${initial.username}` : initial.email || "an account") : ""
+  );
 
   // Quick add: fill the form from a user found in search.
   const pickUser = (u) => {
@@ -47,6 +48,7 @@ export default function RosterForm({ initial, existingUids = [], onSave, onCance
     setEmail("");
     setAdmin(false);
     setCanPost(false);
+    setContactable(false);
   };
 
   const submit = async (e) => {
@@ -58,7 +60,11 @@ export default function RosterForm({ initial, existingUids = [], onSave, onCance
     setError("");
     try {
       await onSave({ uid, username, name, email, role, customRole, position, number,
-        admin: Boolean(uid) && admin, canPost: Boolean(uid) && (admin || canPost) });      onCancel(); // close the form
+        admin: Boolean(uid) && admin,
+        canPost: Boolean(uid) && (admin || canPost),
+        contactable: Boolean(uid) && contactable,
+      });
+      onCancel(); // close the form
     } catch (err) {
       console.error(err);
       setError(err.message || "Couldn't save. Please try again.");
@@ -95,7 +101,10 @@ export default function RosterForm({ initial, existingUids = [], onSave, onCance
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           Role
-          <select value={role} onChange={(e) => setRole(e.target.value)} className={inputCls}>
+          <select value={role} onChange={(e) => {
+            setRole(e.target.value);
+            if (e.target.value === "admin" && uid) { setAdmin(true); setCanPost(true); }
+          }} className={inputCls}>
             {ROSTER_ROLES.map((r) => (
               <option key={r.value} value={r.value}>{r.label}</option>
             ))}
@@ -126,6 +135,13 @@ export default function RosterForm({ initial, existingUids = [], onSave, onCance
           checked={admin || canPost}
           disabled={!uid || admin}
           onChange={setCanPost}
+        />
+        <Switch
+          label="Can be contacted"
+          hint={uid ? "People who aren't on the team can message them about it." : "Link a TeamHub account to allow messages."}
+          checked={Boolean(uid) && contactable}
+          disabled={!uid}
+          onChange={setContactable}
         />
       </div>
 

@@ -11,11 +11,13 @@ import {
   updateRosterMember,
   removeRosterMember,
   roleLabel,
-  CONTACT_ROLES,
+  isContactable,
 } from "../../firestore/Roster";
 import { setMemberPermissions } from "../../firestore/Teams";
 
+// Team Roles 
 const ROSTER_GROUPS = [
+  { title: "Admins", role: "admin" },
   { title: "Coaches", role: "coach" },
   { title: "Team Leaders", role: "leader" },
   { title: "Players", role: "player" },
@@ -23,56 +25,86 @@ const ROSTER_GROUPS = [
   { title: "Other", role: "other" },
 ];
 
+// Order roster by number 
+// If no number, order alphabeticaly 
 const byNumberThenName = (a, b) =>
   (a.number ?? 999) - (b.number ?? 999) || a.name.localeCompare(b.name);
 
+// Used for edit and remove buttons 
 const rowBtn = "rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-muted hover:border-crimson hover:text-crimson-ink";
 
+// Roster Function 
 export default function Roster({ roster, loading, error, me: currentUser, admins, posters = [], teamId, canManage = false, onChange }) {
   const navigate = useNavigate();
   const [form, setForm] = useState(null); // null | { member?: existing } (no member = adding)
   const [actionError, setActionError] = useState("");
 
+  // Load in roster from DB 
   if (loading) return <p className="text-muted">Loading roster…</p>;
+
+  // Catch Errors 
   if (error) return <FormAlert>{error}</FormAlert>;
 
+  // Add Team Member 
   const addMember = async ({ admin, canPost, ...data }) => {
+    // Contacts firestore and adds roster 
     await addRosterMember(teamId, data);
     if (data.uid) await setMemberPermissions(teamId, data.uid, { admin, canPost });
     await onChange();
   };
 
+  // Update Member Data
   const updateMember = async (id, { admin, canPost, ...data }) => {
-    await updateRosterMember(teamId, id, data);
+    // Contacts firestore and updates Member data 
     if (data.uid) await setMemberPermissions(teamId, data.uid, { admin, canPost });
+    await updateRosterMember(teamId, id, data);
     await onChange();
   };
 
+  // Remove Member 
   const removeMember = async (r) => {
+    
+    // 2 step Verify user actually wants to remove member with banner 
     if (!window.confirm(`Remove ${r.name} from the roster?`)) return;
     setActionError("");
     try {
+
+      // Remove All Priviliges then remove from roster 
+      if (r.uid) await setMemberPermissions(teamId, r.uid, { admin: false, canPost: false });
       await removeRosterMember(teamId, r.id);
       await onChange();
     } catch (err) {
+
+      // If tried to remove only Admin or other error
       console.error(err);
-      setActionError("Couldn't remove them. Please try again.");
+      setActionError(err.message || "Couldn't remove them. Please try again.");
     }
   };
 
+  // Open DM Messageable team member 
   const message = (r) => {
+    
+    // Verify user is logged in 
     if (!currentUser) return navigate("/Login");
 
+    // Make DM ID
     const id = directConversationId(currentUser.uid, r.uid);
     navigate(`/Messages/${id}`, {
       state: { draftWith: { uid: r.uid, name: r.name } },
     });
   };
 
+  // If on Roster Can DM team
+  const myUid = currentUser?.uid;
+  const isOnTeam = Boolean(
+    myUid && (admins.includes(myUid) || roster.some((m) => m.uid === myUid))
+  );
 
+  // Verify user can message team member 
   const canMessage = (r) =>
-    CONTACT_ROLES.includes(r.role) && r.uid && r.uid !== currentUser?.uid;
+    r.uid && r.uid !== myUid && (isOnTeam || isContactable(r));
 
+  // Seperates Players from Coaches etc... in roster tab 
   const group = ({ title, role }) => {
     const rows = roster.filter((r) => r.role === role).sort(byNumberThenName);
     if (!rows.length) return null;
@@ -90,6 +122,9 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">
                   {r.name}
+                  {r.uid && r.uid === currentUser?.uid && (
+                    <span className="ml-2 rounded-full bg-crimson-soft px-2 py-0.5 text-xs font-medium text-crimson-ink">Me</span>
+                  )}
                   {r.uid && admins.includes(r.uid) && (
                     <span className="ml-2 rounded-full border border-line px-2 py-0.5 text-xs text-muted">Admin</span>
                   )}
@@ -99,11 +134,13 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
                 </p>
               </div>
               <div className="flex shrink-0 gap-2">
+                {/* If User is set to recieve messages */}
                 {canMessage(r) && (
                   <Button variant="secondary" size="sm" onClick={() => message(r)}>
                     <Icon name="message" size={16} /> Message
                   </Button>
                 )}
+                {/* If user has admin privilages */}
                 {canManage && (
                   <>
                     <button onClick={() => setForm({ member: r })} aria-label={`Edit ${r.name}`} className={rowBtn}>Edit</button>
@@ -120,6 +157,7 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
 
   return (
     <div className="max-w-3xl">
+      {/* If user has admin privilages */}
       {canManage && !form && (
         <div className="mb-4 flex justify-end">
           <Button onClick={() => setForm({})}>
@@ -127,7 +165,6 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
           </Button>
         </div>
       )}
-
       {form && (
         <RosterForm
           key={form.member?.id ?? "new"}
@@ -139,13 +176,11 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
           onCancel={() => setForm(null)}
         />
       )}
-
       {actionError && (
         <div className="mb-4">
           <FormAlert>{actionError}</FormAlert>
         </div>
       )}
-
       {roster.length === 0 ? (
         <EmptyState icon="teams" title="No roster yet">
           {canManage ? "Add your coaches and players to get started." : "Players added by the coach will appear here."}

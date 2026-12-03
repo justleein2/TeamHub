@@ -1,8 +1,11 @@
 import {
   addDoc,
+  arrayRemove,
+  arrayUnion,
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   limit,
   orderBy,
@@ -18,6 +21,7 @@ const ROSTER_COLLECTION = "roster";
 
 // Team roles. "other" lets the admin type a custom role name.
 export const ROSTER_ROLES = [
+  { value: "admin", label: "Admin" },
   { value: "coach", label: "Coach" },
   { value: "leader", label: "Team Leader" },
   { value: "player", label: "Player" },
@@ -25,8 +29,8 @@ export const ROSTER_ROLES = [
   { value: "other", label: "Other" },
 ];
 
-// Roles that get a Message button on the roster.
-export const CONTACT_ROLES = ["coach", "leader"];
+// Can people outside the team message this member? Set by an admin with the switch.
+export const isContactable = (member) => member.contactable === true;
 
 // Display label for a roster entry's role.
 export function roleLabel(member) {
@@ -40,6 +44,11 @@ const rosterRef = (teamId) =>
 const memberRef = (teamId, memberId) =>
   doc(db, TEAMS_COLLECTION, teamId, ROSTER_COLLECTION, memberId);
 
+// Keep teams/{teamId}.members (uid list) in sync with the roster
+const teamRef = (teamId) => doc(db, TEAMS_COLLECTION, teamId);
+const addToMembers = (teamId, uid) => uid && updateDoc(teamRef(teamId), { members: arrayUnion(uid) });
+const removeFromMembers = (teamId, uid) => uid && updateDoc(teamRef(teamId), { members: arrayRemove(uid) });
+
 const requireUser = () => {
   if (!auth.currentUser) throw new Error("You must be logged in to edit the roster.");
 };
@@ -51,7 +60,7 @@ const cleanText = (value) => {
 };
 
 // Validate and normalize roster form input. Shared by add and update.
-export function cleanMember({ name, email, role, customRole, position, number }){
+export function cleanMember({ name, email, role, customRole, position, number, contactable }) {
   const cleanName = cleanText(name);
   if (!cleanName) throw new Error("Name is required.");
 
@@ -79,6 +88,7 @@ export function cleanMember({ name, email, role, customRole, position, number })
     customRole: cleanCustomRole,
     position: cleanText(position),
     number: cleanNumber,
+    contactable: contactable === true,
   };
 }
 
@@ -128,6 +138,7 @@ export async function addRosterMember(teamId, input) {
     addedAt: serverTimestamp(),
   });
 
+  await addToMembers(teamId, uid);
   return ref.id;
 }
 
@@ -143,16 +154,25 @@ export async function updateRosterMember(teamId, memberId, input) {
 
   await assertNotOnRoster(teamId, { ...link, email: member.email }, memberId);
 
+  const oldUid = (await getDoc(memberRef(teamId, memberId))).data()?.uid ?? null;
+
   await updateDoc(memberRef(teamId, memberId), {
     ...member,
     ...link,
     editedAt: serverTimestamp(),
   });
+
+  if (link.uid !== undefined && link.uid !== oldUid) {
+    await removeFromMembers(teamId, oldUid);
+    await addToMembers(teamId, link.uid);
+  }
 }
 
 
 // Remove from roster.
 export async function removeRosterMember(teamId, memberId) {
   requireUser();
+  const uid = (await getDoc(memberRef(teamId, memberId))).data()?.uid;
   await deleteDoc(memberRef(teamId, memberId));
+  await removeFromMembers(teamId, uid);
 }

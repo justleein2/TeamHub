@@ -110,6 +110,13 @@ export async function getTeamEvents(id) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
+// Get one event
+export async function getEvent(teamId, eventId) {
+  const snap = await getDoc(doc(db, TEAMS_COLLECTION, teamId, "events", eventId));
+  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+}
+
+// Set Member Permissions, for Posting and Admin Priviliges
 export async function setMemberPermissions(teamId, uid, { admin, canPost }) {
   const ref = doc(db, TEAMS_COLLECTION, teamId);
   await runTransaction(db, async (tx) => {
@@ -126,6 +133,9 @@ export async function setMemberPermissions(teamId, uid, { admin, canPost }) {
 
 export const canPostOnTeam = (team, uid) =>
   Boolean(uid && (team?.admins?.includes(uid) || team?.posters?.includes(uid)));
+
+export const isTeamMember = (team, uid) =>
+  Boolean(uid && (team?.admins?.includes(uid) || team?.members?.includes(uid)));
 
 export async function createTeam({
   name,
@@ -167,6 +177,7 @@ export async function createTeam({
       admins,
       followers: 0,
       pinnedAnnouncementsCount: 0,
+      pinnedPostsCount: 0,
       approved: false,
     });
 

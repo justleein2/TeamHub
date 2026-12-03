@@ -5,10 +5,10 @@ import { eventTime } from "../../lib/format";
 import { FormAlert } from "../ui/Field";
 import Icon from "../ui/Icon";
 
+// Previewed events limit 
 const PREVIEW_COUNT = 5;
 
-/** Turns the text of an .ics file into a plain array of events. */
-// eslint-disable-next-line react-refresh/only-export-components
+// Read uploaded .ics file 
 export function parseIcs(text) {
   const root = new ICAL.Component(ICAL.parse(text));
   return root.getAllSubcomponents("vevent").map((vevent) => {
@@ -20,7 +20,8 @@ export function parseIcs(text) {
       description: e.description || "",
       location: e.location || "",
       allDay,
-      // ISO strings are safe to store in Firestore and easy to give to a calendar view.
+      visibility: "team",
+      // Store ISO strings 
       start: e.startDate.toJSDate().toISOString(),
       end: e.endDate
         ? new Date(e.endDate.toJSDate().getTime() - (allDay ? 1 : 0)).toISOString()
@@ -31,11 +32,13 @@ export function parseIcs(text) {
   });
 }
 
+// Return Fromated Date (Mar 5)
 function formatDate(ev) {
   const d = new Date(ev.start);
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(ev.allDay ? { timeZone: "UTC" } : {}) });
 }
 
+// Handle User Uploaded .ics Files 
 export default function CalendarUpload({ onEventsParsed, onClear, maxSizeMB = 2 }) {
   const [fileName, setFileName] = useState("");
   const [events, setEvents] = useState([]);
@@ -43,18 +46,24 @@ export default function CalendarUpload({ onEventsParsed, onClear, maxSizeMB = 2 
 
   const handleFile = async (e) => {
     const file = e.target.files?.[0];
-    e.target.value = ""; // lets the same file be picked again
+    // Lets same file be picked again
+    e.target.value = ""; 
     if (!file) return;
     setError("");
 
+    // Only take .ics files
     if (!file.name.toLowerCase().endsWith(".ics")) {
       setError("Choose an .ics calendar file.");
       return;
     }
+
+    // Restrict file size 
     if (file.size > maxSizeMB * 1024 * 1024) {
       setError(`That file is too large. The limit is ${maxSizeMB} MB.`);
       return;
     }
+
+    // Verify uploaded file can be Pasrsed 
     try {
       const parsed = parseIcs(await file.text());
       if (!parsed.length) {
@@ -70,6 +79,7 @@ export default function CalendarUpload({ onEventsParsed, onClear, maxSizeMB = 2 
     }
   };
 
+  // Remove uploaded file 
   const clear = () => {
     setFileName("");
     setEvents([]);

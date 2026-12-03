@@ -1,7 +1,6 @@
-// Prefix tokens so Firestore can do "starts with" search on any word.
-// "Troy Stefano" -> ["t","tr","tro","troy","s","st",...,"troy stefano"...]
 export const MAX_PREFIX = 15;
 
+// Builds Search Tokens based off of Name, Username, and Email
 export function buildSearchTokens(...values) {
   const tokens = new Set();
   values

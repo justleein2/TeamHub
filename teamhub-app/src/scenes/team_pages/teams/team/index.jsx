@@ -20,12 +20,13 @@ import {
 import { syncTeamChat } from "../../../../firestore/Messages";
 import { getRoster } from "../../../../firestore/Roster";
 import {
-  deleteAnnouncement,
-  editAnnouncement,
-  getAnnouncements,
-  postAnnouncement,
-  setAnnouncementPinned,
-} from "../../../../firestore/Announcements";
+  createPost, 
+  deletePost, 
+  editPost, 
+  getPosts, 
+  setPostPinned, 
+  togglePostLike,
+} from "../../../../firestore/Posts";
 import NotFound from "../../../not_found";
 
 const TABS = [
@@ -51,15 +52,16 @@ export default function TeamPage() {
     error: "",
   });
   const [rosterResult, setRosterResult] = useState({ teamId: null, roster: [], error: "" });
-  const [announcementResult, setAnnouncementResult] = useState({
+  const [postResult, setpostResult] = useState({
     teamId: null,
-    announcements: [],
+    posts: [],
     error: "",
   });
   const [tab, setTab] = useState("updates");
   const [followBusy, setFollowBusy] = useState(false);
   const [pinUpdatingId, setPinUpdatingId] = useState(null);
-  const [announcementActionId, setAnnouncementActionId] = useState(null);
+  const [likeUpdatingId, setLikeUpdatingId] = useState(null);
+  const [postActionId, setPostActionId] = useState(null);
 
   const team = teamResult.teamId === teamId ? teamResult.team : null;
   const loading = authLoading || teamResult.teamId !== teamId;
@@ -71,10 +73,11 @@ export default function TeamPage() {
   const rosterLoading = rosterResult.teamId !== teamId;
   const roster = rosterResult.teamId === teamId ? rosterResult.roster : EMPTY_ROSTER;
   const rosterError = rosterResult.teamId === teamId ? rosterResult.error : "";
-  const announcementsLoading = announcementResult.teamId !== teamId;
-  const announcements = announcementResult.teamId === teamId ? announcementResult.announcements : [];
-  const announcementsError = announcementResult.teamId === teamId ? announcementResult.error : "";
+  const postsLoading = postResult.teamId !== teamId;
+  const posts = postResult.teamId === teamId ? postResult.posts : [];
+  const postsError = postResult.teamId === teamId ? postResult.error : "";
   const justSubmitted = Boolean(location.state?.justSubmitted);
+
 
   const loadRoster = useCallback(async () => {
     try {
@@ -140,17 +143,17 @@ export default function TeamPage() {
 
   useEffect(() => {
     let cancelled = false;
-    getAnnouncements(teamId)
+    getPosts(teamId)
       .then((list) => {
-        if (!cancelled) setAnnouncementResult({ teamId, announcements: list, error: "" });
+        if (!cancelled) setpostResult({ teamId, posts: list, error: "" });
       })
       .catch((err) => {
-        console.error("Couldn't load team announcements:", err);
+        console.error("Couldn't load team posts:", err);
         if (!cancelled) {
-          setAnnouncementResult({
+          setpostResult({
             teamId,
-            announcements: [],
-            error: "Couldn't load announcements. Please try again.",
+            posts: [],
+            error: "Couldn't load posts. Please try again.",
           });
         }
       });
@@ -184,96 +187,122 @@ export default function TeamPage() {
     }
   };
 
-  const updateAnnouncements = (updater, message = "") => {
-    setAnnouncementResult((current) => {
+    // Update the loaded posts (ignored if the user has moved to another team).
+  const updatePosts = (updater, message = "") => {
+    setpostResult((current) => {
       if (current.teamId !== teamId) return current;
       return {
         ...current,
-        announcements: updater(current.announcements),
+        posts: updater(current.posts),
         error: message,
       };
     });
   };
 
-  const handlePost = async ({ title, body }) => {
-    await postAnnouncement(teamId, { title, body });
-    const updated = await getAnnouncements(teamId);
-    setAnnouncementResult({ teamId, announcements: updated, error: "" });
+  const refreshPosts = async () => {
+    const updated = await getPosts(teamId);
+    setpostResult({ teamId, posts: updated, error: "" });
   };
 
-  const handleTogglePin = async (announcementId, pinned) => {
+  // Create a post.
+  const handlePost = async ({ title, description, imageUrl }) => {
+    await createPost(teamId, { title, description, imageUrl });
+    await refreshPosts();
+  };
+
+  // Pin or unpin a post.
+  const handleTogglePin = async (postId, pinned) => {
     if (pinUpdatingId !== null) return;
 
-    setPinUpdatingId(announcementId);
-    updateAnnouncements((items) => items, "");
+    setPinUpdatingId(postId);
+    updatePosts((items) => items, "");
     try {
-      await setAnnouncementPinned(teamId, announcementId, pinned);
-      updateAnnouncements(
-        (items) =>
-          items
-            .map((item) => (item.id === announcementId ? { ...item, pinned } : item))
-            .sort(
-              (a, b) =>
-                Number(b.pinned) - Number(a.pinned) ||
-                new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-            ),
+      await setPostPinned(teamId, postId, pinned);
+      updatePosts((items) =>
+        items
+          .map((post) => (post.id === postId ? { ...post, pinned } : post))
+          .sort(
+            (a, b) =>
+              Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
+              new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime(),
+          ),
       );
     } catch (err) {
-      console.error("Couldn't update announcement pin:", err);
-      updateAnnouncements(
+      console.error("Couldn't update post pin:", err);
+      updatePosts(
         (items) => items,
         err.message === "PIN_LIMIT_REACHED"
-          ? "A team can only have three pinned announcements. Unpin another announcement first."
-          : "Couldn't update the announcement. Please try again.",
+          ? "A team can only have three pinned posts. Unpin another post first."
+          : err.message === "NOT_AUTHORIZED_TO_PIN"
+            ? "You don't have permission to pin posts."
+            : "Couldn't update the post's pin. Please try again.",
       );
     } finally {
       setPinUpdatingId(null);
     }
   };
 
-  const handleEditAnnouncement = async (announcementId, fields) => {
-    if (announcementActionId !== null) {
-      throw new Error("Another announcement action is in progress.");
+  // Edit a post.
+  const handleEditPost = async (postId, { title, description, imageUrl }) => {
+    if (postActionId !== null) {
+      throw new Error("Another post action is in progress.");
     }
 
-    setAnnouncementActionId(announcementId);
-    updateAnnouncements((items) => items, "");
+    setPostActionId(postId);
     try {
-      await editAnnouncement(teamId, announcementId, fields);
-      updateAnnouncements((items) =>
-        items.map((item) =>
-          item.id === announcementId
-            ? { ...item, title: fields.title.trim(), body: fields.body.trim() }
-            : item,
+      await editPost(teamId, postId, { title, description, imageUrl });
+      updatePosts((items) =>
+        items.map((post) =>
+          post.id === postId
+            ? {
+                ...post,
+                title: title.trim(),
+                description: description.trim(),
+                imageUrl: imageUrl?.trim() || null,
+                editedAt: new Date(),
+              }
+            : post,
         ),
       );
     } catch (err) {
-      console.error("Couldn't edit announcement:", err);
-      updateAnnouncements((items) => items, "Couldn't edit the announcement. Please try again.");
-      throw err;
+      console.error("Couldn't edit post:", err);
+      throw err; // PostCard shows the error inside its edit form
     } finally {
-      setAnnouncementActionId(null);
+      setPostActionId(null);
     }
   };
 
-  const handleDeleteAnnouncement = async (announcementId) => {
-    if (announcementActionId !== null) return;
+  // Delete a post.
+  const handleDeletePost = async (postId) => {
+    if (postActionId !== null) return;
 
-    setAnnouncementActionId(announcementId);
-    updateAnnouncements((items) => items, "");
+    setPostActionId(postId);
+    updatePosts((items) => items, "");
     try {
-      await deleteAnnouncement(teamId, announcementId);
-      updateAnnouncements((items) => items.filter((item) => item.id !== announcementId));
+      await deletePost(teamId, postId);
+      updatePosts((items) => items.filter((post) => post.id !== postId));
     } catch (err) {
-      console.error("Couldn't delete announcement:", err);
-      updateAnnouncements(
-        (items) => items,
-        err.message === "NOT_ANNOUNCEMENT_AUTHOR"
-          ? "You can only delete your own announcements."
-          : "Couldn't delete the announcement. Please try again.",
-      );
+      console.error("Couldn't delete post:", err);
+      updatePosts((items) => items, "Couldn't delete the post. Please try again.");
     } finally {
-      setAnnouncementActionId(null);
+      setPostActionId(null);
+    }
+  };
+
+  // Like or unlike a post.
+  const handleToggleLike = async (postId) => {
+    if (likeUpdatingId !== null) return;
+
+    setLikeUpdatingId(postId);
+    updatePosts((items) => items, "");
+    try {
+      await togglePostLike(teamId, postId);
+      await refreshPosts();
+    } catch (err) {
+      console.error("Couldn't update like:", err);
+      updatePosts((items) => items, "Couldn't update the like. Please try again.");
+    } finally {
+      setLikeUpdatingId(null);
     }
   };
 
@@ -300,6 +329,8 @@ export default function TeamPage() {
   const isAdmin = Boolean(user && team.admins?.includes(user.uid));
   if (!isApproved(team) && !isAdmin) return <NotFound />;
 
+  const canPublish = canPostOnTeam(team, user?.uid);
+  const canManageAllPosts = isAdmin;
   const isMember = isAdmin || roster.some((member) => member.uid && member.uid === user?.uid);
   const visibleTabs = TABS.filter((item) => item.id !== "chat" || (isMember && isApproved(team)));
 
@@ -395,18 +426,21 @@ export default function TeamPage() {
         className="pt-6"
       >
         {tab === "updates" && (
-          <Updates
-            announcements={announcements}
-            announcementsLoading={announcementsLoading}
-            announcementsError={announcementsError}
+                    <Updates
+            posts={posts}
+            postsLoading={postsLoading}
+            postsError={postsError}
+            likeUpdatingId={likeUpdatingId}
             pinUpdatingId={pinUpdatingId}
-            announcementActionId={announcementActionId}
-            canPost={canPostOnTeam(team, user?.uid)}
+            postActionId={postActionId}
+            canPublish={canPublish}
+            canManageAllPosts={canManageAllPosts}
             currentUserId={user?.uid}
             onPost={handlePost}
+            onEditPost={handleEditPost}
+            onDeletePost={handleDeletePost}
+            onToggleLike={handleToggleLike}
             onTogglePin={handleTogglePin}
-            onEdit={handleEditAnnouncement}
-            onDelete={handleDeleteAnnouncement}
           />
         )}
         {tab === "schedule" && <Schedule teamId={teamId} canManage={isAdmin} />}
