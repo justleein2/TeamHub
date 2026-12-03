@@ -177,6 +177,7 @@ export async function createTeam({
       admins,
       followers: 0,
       pinnedAnnouncementsCount: 0,
+      pinnedPostsCount: 0,
       approved: false,
     });
 
