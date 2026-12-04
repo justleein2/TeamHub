@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import markWhite from "../../../../assets/brand/sju-mark-white.png";
 import { FormAlert } from "../../../../components/ui/Field";
@@ -7,14 +7,12 @@ import Schedule from "../../../../components/team/Events";
 import Updates from "../../../../components/team/Updates";
 import Roster from "../../../../components/team/Roster";
 import TeamChat from "../../../../components/team/TeamChat";
-import TeamEditForm from "../../../../components/team/TeamEditForm";
+import ActivityPicker from "../../../../components/team/ActivityPicker"
 import { activityName } from "../../../../lib/activities";
-import { cx } from "../../../../lib/format";
+import { fullName } from "../../../../lib/format";
 import { useAuth } from "../../../../context/AuthContext";
 import {
   canPostOnTeam,
-  deleteTeam,
-  editTeam,
   getFollowedTeamIds,
   getTeam,
   isApproved,
@@ -65,12 +63,7 @@ export default function TeamPage() {
   const [pinUpdatingId, setPinUpdatingId] = useState(null);
   const [likeUpdatingId, setLikeUpdatingId] = useState(null);
   const [postActionId, setPostActionId] = useState(null);
-  const [teamEditOpen, setTeamEditOpen] = useState(false);
-  const [teamDeleteBusy, setTeamDeleteBusy] = useState(false);
-  const [confirmingTeamDelete, setConfirmingTeamDelete] = useState(false);
-  const [teamActionError, setTeamActionError] = useState("");
-  const deleteTeamButtonRef = useRef(null);
-
+  
   const team = teamResult.teamId === teamId ? teamResult.team : null;
   const loading = authLoading || teamResult.teamId !== teamId;
   const error = teamResult.teamId === teamId ? teamResult.error : "";
@@ -314,20 +307,6 @@ export default function TeamPage() {
     }
   };
 
-  // "Delete team" needs a second click within 3s; clicking elsewhere cancels it.
-  useEffect(() => {
-    if (!confirmingTeamDelete) return undefined;
-    const timeout = window.setTimeout(() => setConfirmingTeamDelete(false), 3000);
-    const handleOutsideClick = (event) => {
-      if (!deleteTeamButtonRef.current?.contains(event.target)) setConfirmingTeamDelete(false);
-    };
-    document.addEventListener("pointerdown", handleOutsideClick);
-    return () => {
-      window.clearTimeout(timeout);
-      document.removeEventListener("pointerdown", handleOutsideClick);
-    };
-  }, [confirmingTeamDelete]);
-
   const myUid = user?.uid;
   const iAmAdmin = Boolean(myUid && team?.admins?.includes(myUid));
   const isCoach = Boolean(
@@ -347,36 +326,6 @@ export default function TeamPage() {
     await loadRoster();
     const updatedTeam = await getTeam(teamId);
     if (updatedTeam) setTeamResult({ teamId, team: updatedTeam, error: "" });
-  };
-
-  const handleTeamEdit = async (fields) => {
-    await editTeam(teamId, fields);
-    const updatedTeam = await getTeam(teamId);
-    if (updatedTeam) setTeamResult({ teamId, team: updatedTeam, error: "" });
-    setTeamEditOpen(false);
-  };
-
-  const handleTeamDelete = async () => {
-    if (teamDeleteBusy) return;
-    if (!confirmingTeamDelete) {
-      setConfirmingTeamDelete(true);
-      return;
-    }
-
-    setConfirmingTeamDelete(false);
-    setTeamDeleteBusy(true);
-    setTeamActionError("");
-    try {
-      await deleteTeam(teamId);
-      navigate("/Teams", { replace: true });
-    } catch (err) {
-      console.error("Couldn't delete team:", err);
-      setTeamActionError(
-        err.message ||
-          "The team couldn't be fully deleted. Some data may already be gone; try deleting again.",
-      );
-      setTeamDeleteBusy(false);
-    }
   };
 
   if (loading) return <p className="p-6 text-muted">Loading…</p>;
@@ -428,27 +377,11 @@ export default function TeamPage() {
           <div className="relative mt-4 flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => setTeamEditOpen(true)}
-              disabled={teamDeleteBusy || teamEditOpen}
+              onClick={() => navigate(`/teams/${teamId}/edit`)}            
               className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/40 px-3 text-sm font-semibold text-white transition-colors hover:bg-white/10 disabled:opacity-60"
             >
               <Icon name="pencil" size={15} />
               Edit team
-            </button>
-            <button
-              ref={deleteTeamButtonRef}
-              type="button"
-              onClick={handleTeamDelete}
-              disabled={teamDeleteBusy}
-              className={cx(
-                "inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-colors disabled:opacity-60",
-                confirmingTeamDelete
-                  ? "border-red-200 bg-red-500/20 text-white hover:bg-red-500/30"
-                  : "border-red-200/50 text-red-100 hover:bg-red-500/20",
-              )}
-            >
-              <Icon name="trash" size={15} />
-              {teamDeleteBusy ? "Deleting..." : confirmingTeamDelete ? "Are you sure?" : "Delete team"}
             </button>
           </div>
         )}
@@ -478,21 +411,6 @@ export default function TeamPage() {
           </p>
         )}
       </section>
-
-      {teamActionError && (
-        <div className="mt-4">
-          <FormAlert>{teamActionError}</FormAlert>
-        </div>
-      )}
-
-      {teamEditOpen && (
-        <TeamEditForm
-          team={team}
-          roster={roster}
-          onSave={handleTeamEdit}
-          onCancel={() => setTeamEditOpen(false)}
-        />
-      )}
 
       <div
         role="tablist"
@@ -546,6 +464,8 @@ export default function TeamPage() {
         {tab === "schedule" && <Schedule teamId={teamId} canManage={canManageTeam} />}
         {tab === "roster" && (
           <Roster
+            title="Roster"
+            subtitle={`${roster.length} ${roster.length === 1 ? "Member" : "Members"}`}
             roster={roster}
             loading={rosterLoading}
             error={rosterError}

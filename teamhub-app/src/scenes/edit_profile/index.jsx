@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { Spinner } from "../../components/ui/misc";
-import EditProfile from "../../components/edit_profile/EditProfile";
+import EditProfile from "../../components/edit/EditProfile";
 
 // Edit Profile page: feeds the signed-in user's profile into the EditProfile form.
 export default function EditProfilePage() {

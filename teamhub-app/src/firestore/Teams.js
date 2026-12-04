@@ -248,6 +248,7 @@ export async function createTeam({
   events = [],
   roster = [],
   admins = [],
+  posters = [],
 }) {
   if (!admins.length) throw new Error("A team needs at least one admin.");
 
@@ -281,6 +282,7 @@ export async function createTeam({
       org_cat,
       org,
       admins,
+      posters,
       coaches,
       members: [...new Set(cleanRoster.map((m) => m.uid).filter(Boolean))],
       followers: 0,
