@@ -1,6 +1,5 @@
 import {
   collection,
-  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -10,7 +9,6 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
-  where,
   writeBatch,
 } from "firebase/firestore";
 import { auth, db } from "../firebase";
@@ -44,9 +42,9 @@ function requireUser() {
 
 // Determine the current user's permissions within a team.
 async function getTeamPermissions(teamId, uid) {
-  const [teamSnap, rosterSnap] = await Promise.all([
+  const [teamSnap, siteAdminSnap] = await Promise.all([
     getDoc(teamRef(teamId)),
-    getDocs(collection(db, "teams", teamId, "roster")),
+    getDoc(doc(db, "siteAdmins", uid)),
   ]);
 
   if (!teamSnap.exists()) {
@@ -55,16 +53,16 @@ async function getTeamPermissions(teamId, uid) {
 
   const team = teamSnap.data();
 
-  const rosterEntry = rosterSnap.docs
-    .map((entry) => entry.data())
-    .find((entry) => entry.uid === uid);
-
+  const isSiteAdmin = ["admin", "moderator"].includes(siteAdminSnap.data()?.role);
   const isAdmin = (team.admins ?? []).includes(uid);
+  const isCoach = (team.coaches ?? []).includes(uid); // kept in sync by Roster.js
   const isPoster = (team.posters ?? []).includes(uid);
 
+  const canManageAll = isSiteAdmin || isAdmin || isCoach;
+
   return {
-    canPost: isAdmin || isPoster,
-    canManageAll: isAdmin,
+    canPost: canManageAll || isPoster,
+    canManageAll,
   };
 }
 

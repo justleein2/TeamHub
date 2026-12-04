@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { onAuthStateChanged, signOut as firebaseSignOut } from "firebase/auth";
-import { collection, getDocs, limit, query, where } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, query, where } from "firebase/firestore";
 import { fullName } from "../lib/format";
 import { auth, db } from "../firebase";
 
@@ -12,6 +12,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null); // the users/{username} doc from Firestore
   const [loading, setLoading] = useState(true); // true until Firebase reports the first auth state
+  const [siteAdminRole, setSiteAdminRole] = useState(null); // "admin" | "moderator" | null, from siteAdmins/{uid}
 
   useEffect(() => {
     let active = true;
@@ -31,6 +32,7 @@ export function AuthProvider({ children }) {
       }
 
       let userDoc = null;
+      let adminRole = null;
       if (firebaseUser) {
         try {
           // Sign-up stores users/{username}, not users/{uid}.
@@ -43,12 +45,20 @@ export function AuthProvider({ children }) {
         } catch (err) {
           console.error("Couldn't load user profile:", err);
         }
+
+        try {
+          const adminSnap = await getDoc(doc(db, "siteAdmins", firebaseUser.uid));
+          if (adminSnap.exists()) adminRole = adminSnap.data().role ?? null;
+        } catch (err) {
+          console.error("Couldn't load site admin status:", err);
+        }
       }
 
       // Ignore profile fetches that finish after a logout or a new auth event.
       if (!active || currentRequest !== requestId) return;
       setUser(firebaseUser);
       setProfile(userDoc);
+      setSiteAdminRole(adminRole);
       setLoading(false);
     });
     return () => {
@@ -63,6 +73,8 @@ export function AuthProvider({ children }) {
     profile,
     loading,
     displayName: fullName(profile) || user?.displayName || user?.email || "",
+    isSiteAdmin: siteAdminRole === "admin" || siteAdminRole === "moderator",
+    siteAdminRole,
     signOut: () => firebaseSignOut(auth),
   };
 
