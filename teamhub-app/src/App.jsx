@@ -13,6 +13,7 @@ import CreateTeam from "./scenes/team_pages/teams/create_team";
 import Team from "./scenes/team_pages/teams/team";
 import Schedule from "./scenes/schedule";
 import EventPage from "./scenes/team_pages/teams/event";
+import EditProfilePage from "./scenes/edit_profile";
 
 export default function App() {
   return (
@@ -33,6 +34,7 @@ export default function App() {
             <Route path="/Messages/:conversationId" element={<Messages />} />
             <Route path="/Schedule" element={<Schedule />} />
             <Route path="/Profile" element={<Profile />} />
+            <Route path="/Profile/Edit" element={<EditProfilePage />} />
           </Route>
 
           <Route path="*" element={<NotFound />} />

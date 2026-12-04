@@ -3,7 +3,14 @@ import { Link } from "react-router-dom";
 import { EmptyState, Spinner } from "../../components/ui/misc";
 import { AnnouncementCard, EventItem, TeamCrest } from "../../components/team/TeamBits";
 import { useAuth } from "../../context/AuthContext";
-import { getFollowedTeams } from "../../firestore/Teams";
+import { cx } from "../../lib/format";
+import {
+  getAllTeamEvents,
+  getFollowedTeamIds,
+  getFollowedTeams,
+  getTeams,
+  isTeamMember,
+} from "../../firestore/Teams";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -37,28 +44,28 @@ const SAMPLE_FEED = [
   },
 ];
 
-const SAMPLE_UPCOMING = [
-  {
-    id: "e1",
-    title: "Home game vs. Villanova",
-    location: "Hawk Hill Rink",
-    allDay: false,
-    start: new Date(now + 2 * DAY).toISOString(),
-    end: new Date(now + 2 * DAY + 2 * HOUR).toISOString(),
-    recurring: false,
-    team: SAMPLE_TEAMS[0],
-  },
-  {
-    id: "e2",
-    title: "Team practice",
-    location: "Sweeney Field",
-    allDay: false,
-    start: new Date(now + 4 * DAY).toISOString(),
-    end: new Date(now + 4 * DAY + 90 * 60 * 1000).toISOString(),
-    recurring: true,
-    team: SAMPLE_TEAMS[1],
-  },
+const MAX_UPCOMING_EVENTS = 5;
+
+const EVENT_FILTERS = [
+  { id: "all", label: "All" },
+  { id: "following", label: "Following" },
+  { id: "mine", label: "My teams" },
 ];
+
+const EMPTY_EVENT_MESSAGES = {
+  all: "Nothing else on the schedule this week.",
+  following: "No events this week from teams you follow.",
+  mine: "No events this week for teams you're on.",
+};
+
+// The last moment of this week: Sunday at 11:59:59 PM local time.
+function endOfWeek(date = new Date()) {
+  const end = new Date(date);
+  const daysUntilSunday = (7 - date.getDay()) % 7; // getDay(): Sunday = 0
+  end.setDate(date.getDate() + daysUntilSunday);
+  end.setHours(23, 59, 59, 999);
+  return end;
+}
 
 function greeting(date = new Date()) {
   const h = date.getHours();
@@ -77,6 +84,15 @@ export default function HomePage() {
   const loadingTeams = !user?.uid || followedTeamsResult.userId !== user.uid;
   const followedTeams = loadingTeams ? [] : followedTeamsResult.teams;
   const followedTeamsError = loadingTeams ? "" : followedTeamsResult.error;
+
+  const [eventsResult, setEventsResult] = useState({
+    userId: null,
+    teams: [],
+    events: [],
+    followedIds: [],
+    error: "",
+  });
+  const [eventFilter, setEventFilter] = useState("all");
 
   useEffect(() => {
     if (!user?.uid) return undefined;
@@ -103,6 +119,64 @@ export default function HomePage() {
       cancelled = true;
     };
   }, [user?.uid]);
+
+
+  // Load every team's events plus what you follow, for the "Coming up" list.
+  useEffect(() => {
+    if (!user?.uid) return undefined;
+
+    let cancelled = false;
+    const userId = user.uid;
+
+    Promise.all([getTeams(), getAllTeamEvents(), getFollowedTeamIds(userId)])
+      .then(([teams, events, followedIds]) => {
+        if (!cancelled) setEventsResult({ userId, teams, events, followedIds, error: "" });
+      })
+      .catch((err) => {
+        console.error("Couldn't load upcoming events on home page:", err);
+        if (!cancelled) {
+          setEventsResult({
+            userId,
+            teams: [],
+            events: [],
+            followedIds: [],
+            error: "Couldn't load upcoming events.",
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid]);
+
+  const eventsLoading = !user?.uid || eventsResult.userId !== user.uid;
+  const eventsError = eventsLoading ? "" : eventsResult.error;
+
+  const currentTime = new Date();
+  const weekEnd = endOfWeek(currentTime);
+  const teamsById = new Map(eventsResult.teams.map((team) => [team.id, team]));
+  const followedIds = new Set(eventsResult.followedIds);
+
+  const upcomingEvents = eventsLoading
+    ? []
+    : eventsResult.events
+        .filter((event) => {
+          const onTeam = isTeamMember(teamsById.get(event.teamId), user.uid);
+
+          // Team-only events are just for people on that team.
+          if (event.visibility === "team" && !onTeam) return false;
+
+          // Not over yet, and starts before Sunday night.
+          const start = new Date(event.start);
+          const end = new Date(event.end ?? event.start);
+          if (end < currentTime || start > weekEnd) return false;
+
+          if (eventFilter === "following") return followedIds.has(event.teamId);
+          if (eventFilter === "mine") return onTeam;
+          return true;
+        })
+        .slice(0, MAX_UPCOMING_EVENTS);
 
   return (
     <>
@@ -133,23 +207,57 @@ export default function HomePage() {
         </section>
 
         <aside className="flex flex-col gap-8">
-          <section aria-labelledby="up-h">
-            <h2 id="up-h" className="mb-4 text-xl font-semibold">
+                    <section aria-labelledby="up-h">
+            <h2 id="up-h" className="mb-3 text-xl font-semibold">
               Coming up
             </h2>
-            {SAMPLE_UPCOMING.length ? (
+
+            <div
+              role="group"
+              aria-label="Filter events"
+              className="mb-4 inline-flex gap-1 rounded-lg bg-surface-sunk p-1"
+            >
+              {EVENT_FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={eventFilter === f.id}
+                  onClick={() => setEventFilter(f.id)}
+                  className={cx(
+                    "rounded-md px-3 py-1.5 text-sm font-medium",
+                    eventFilter === f.id ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
+                  )}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            {eventsLoading ? (
+              <Spinner />
+            ) : eventsError ? (
+              <p className="text-sm text-danger">{eventsError}</p>
+            ) : upcomingEvents.length ? (
               <ul className="flex flex-col gap-3">
-                {SAMPLE_UPCOMING.map((event) => (
+                {upcomingEvents.map((event) => (
                   <EventItem
-                    key={`${event.team.id}-${event.id}`}
+                    key={`${event.teamId}-${event.id}`}
                     event={event}
-                    teamName={event.team.name}
+                    teamName={event.teamName}
+                    teamId={event.teamId}
                   />
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted">Nothing on the schedule yet.</p>
+              <p className="text-sm text-muted">{EMPTY_EVENT_MESSAGES[eventFilter]}</p>
             )}
+
+            <Link
+              to="/Schedule"
+              className="mt-3 inline-block text-sm font-semibold text-crimson-ink hover:underline"
+            >
+              View all
+            </Link>
           </section>
 
           <section aria-labelledby="yt-h">

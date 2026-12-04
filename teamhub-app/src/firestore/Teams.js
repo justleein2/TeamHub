@@ -282,6 +282,7 @@ export async function createTeam({
       org,
       admins,
       coaches,
+      members: [...new Set(cleanRoster.map((m) => m.uid).filter(Boolean))],
       followers: 0,
       pinnedAnnouncementsCount: 0,
       pinnedPostsCount: 0,

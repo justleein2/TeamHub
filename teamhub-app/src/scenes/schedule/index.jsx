@@ -1,15 +1,24 @@
 import { useEffect, useState } from "react";
 import { CalendarView } from "../../components/team/Events";
 import { EventItem } from "../../components/team/TeamBits";
-import { getAllTeamEvents, getFollowedTeamIds, getTeams } from "../../firestore/Teams";
+import { getAllTeamEvents, getFollowedTeamIds, getTeams, isTeamMember } from "../../firestore/Teams";
 import { cx, eventColor } from "../../lib/format";
 import { PageHeader } from "../../components/ui/misc";
 import { useAuth } from "../../context/AuthContext";
+import Select from "../../components/ui/Select";
 
 // One color per team, in order. Repeats after 10 teams.
 const TEAM_COLORS = [
   "#3b82f6", "#22c55e", "#f59e0b", "#a855f7", "#06b6d4",
   "#ec4899", "#84cc16", "#ef4444", "#6366f1", "#14b8a6",
+];
+
+
+// Choices for the "Show" dropdown. Values match the scope checks below.
+const SCOPE_OPTIONS = [
+  { value: "all", label: "All teams" },
+  { value: "following", label: "Teams I follow" },
+  { value: "my teams", label: "My teams" },
 ];
 
 // Pill-style switch, same look as the List / Calendar switch on the team page
@@ -35,13 +44,21 @@ function Toggle({ label, options, value, onChange }) {
 
 export default function Schedule() {
   const { user } = useAuth();
-  const [teams, setTeams] = useState(null); // null = loading
   const [events, setEvents] = useState(null);
   const [followed, setFollowed] = useState(new Set());
-  const [view, setView] = useState("calendar"); // "list" | "calendar"
-  const [scope, setScope] = useState("all"); // "following" | "all"
-  const [hidden, setHidden] = useState(() => new Set()); // ids of teams the user unchecked
   const [now] = useState(() => Date.now());
+
+  // null = loading
+  const [teams, setTeams] = useState(null); 
+
+  // "list" | "calendar"
+  const [view, setView] = useState("calendar"); 
+
+  // "following" | "my teams" | "all"
+  const [scope, setScope] = useState("all"); 
+
+  // ids of teams the user unchecked
+  const [hidden, setHidden] = useState(() => new Set()); 
 
   useEffect(() => {
     if (!user?.uid) return undefined;
@@ -76,8 +93,17 @@ export default function Schedule() {
       return next;
     });
 
-  const listedTeams = scope === "following" ? teams.filter((t) => followed.has(t.id)) : teams;
+
+  // Filters to view Schedule for teams you're on, following and to see all 
+  const listedTeams =
+    scope === "following"
+      ? teams.filter((t) => followed.has(t.id))
+      : scope === "my teams"
+        ? teams.filter((t) => isTeamMember(t, user?.uid))
+        : teams;
+
   const shownIds = new Set(listedTeams.filter((t) => !hidden.has(t.id)).map((t) => t.id));
+  
   // Color by position in the full, name-sorted team list, so a team keeps
   // its color when you switch Following / All or uncheck other teams
   const colorOf = {};
@@ -85,6 +111,7 @@ export default function Schedule() {
 
   const shownEvents = events
     .filter((e) => shownIds.has(e.teamId))
+    .filter((e) => e.visibility !== "team" || isTeamMember(teams.find((t) => t.id === e.teamId), user?.uid))
     .map((e) => ({ ...e, teamColor: eventColor(e), dotColor: colorOf[e.teamId] }));
   const upcoming = shownEvents.filter((e) => new Date(e.end ?? e.start).getTime() >= now);
 
@@ -97,8 +124,8 @@ export default function Schedule() {
 
       <div className="grid gap-6 lg:grid-cols-5">
         <aside className="lg:col-span-1">
-          <div className="mb-3">
-            <Toggle label="Which teams" options={["following", "all"]} value={scope} onChange={setScope} />
+          <div className="mb-4">
+            <Select label="Show" value={scope} options={SCOPE_OPTIONS} onChange={setScope} />
           </div>
 
           {listedTeams.length ? (
@@ -120,11 +147,14 @@ export default function Schedule() {
             </ul>
           ) : (
             <p className="text-sm text-muted">
-              {scope === "following" ? "You're not following any teams yet." : "No teams yet."}
+              {scope === "following"
+                ? "You're not following any teams yet."
+                : scope === "my teams"
+                  ? "You're not on any team's roster yet."
+                  : "No teams yet."}
             </p>
           )}
         </aside>
-
 
         <section className="lg:col-span-4">
           {view === "calendar" ? (
