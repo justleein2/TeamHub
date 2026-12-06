@@ -76,6 +76,7 @@ export function AuthProvider({ children }) {
     isSiteAdmin: siteAdminRole === "admin" || siteAdminRole === "moderator",
     siteAdminRole,
     signOut: () => firebaseSignOut(auth),
+    patchProfile: (fields) => setProfile((p) => (p ? { ...p, ...fields } : p)),
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

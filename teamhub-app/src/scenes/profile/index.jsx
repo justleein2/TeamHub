@@ -61,7 +61,7 @@ export default function Profile() {
           className="pointer-events-none absolute -right-16 -top-16 w-56 opacity-[0.07]"
         />
         <div className="relative flex flex-wrap items-center gap-5">
-          <Avatar name={displayName || "?"} size={72} />
+          <Avatar name={displayName || "?"} url={profile?.photoUrl} size={72} />
           <div className="min-w-0">
             <h2 className="text-2xl font-semibold">{displayName}</h2>
           </div>

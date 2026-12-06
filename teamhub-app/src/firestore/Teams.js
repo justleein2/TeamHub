@@ -171,11 +171,15 @@ export async function editTeam(teamId, fields) {
   const description = (fields.description ?? "").trim();
   const org_cat = (fields.org_cat ?? "").trim();
   const org = (fields.org ?? "").trim();
+  const photoUrl = (fields.photoUrl ?? "").trim();
 
   if (name.length < 3 || name.length > 32) {
     throw new Error("Team name must be between 3 and 32 characters.");
   }
   if (description.length > 250) throw new Error("Description cannot exceed 250 characters.");
+  if (photoUrl && !/^https?:\/\//i.test(photoUrl)) {
+    throw new Error("Team picture must be a link that starts with https://");
+  }
   if (!org_cat) throw new Error("Organization category is required.");
   if (!org) throw new Error("Organization is required.");
 
@@ -196,7 +200,7 @@ export async function editTeam(teamId, fields) {
     const snap = await tx.get(ref);
     if (!snap.exists()) throw new Error("This team no longer exists.");
     const posters = (snap.data().posters ?? []).filter((uid) => !admins.includes(uid));
-    tx.update(ref, { name, description, org_cat, org, admins, posters });
+    tx.update(ref, { name, description, org_cat, org, photoUrl, admins, posters });
   });
 }
 

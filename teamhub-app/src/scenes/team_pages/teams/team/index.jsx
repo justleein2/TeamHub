@@ -7,6 +7,7 @@ import Schedule from "../../../../components/team/Events";
 import Updates from "../../../../components/team/Updates";
 import Roster from "../../../../components/team/Roster";
 import TeamChat from "../../../../components/team/TeamChat";
+import { TeamCrest } from "../../../../components/team/TeamBits";
 import { activityName } from "../../../../lib/activities";
 import { cx } from "../../../../lib/format";
 import { useAuth } from "../../../../context/AuthContext";
@@ -365,6 +366,7 @@ export default function TeamPage() {
           aria-hidden="true"
           className="pointer-events-none absolute -right-6 -top-8 w-56 opacity-[0.06] sm:w-72"
         />
+        <TeamCrest name={team.name} url={team.photoUrl} size={72} className="relative mb-4 ring-4 ring-white/20" />
         <p className="relative text-sm font-medium text-white/70">
           {activityName(team.org_cat, team.org)}
           {team.org_cat === "club" ? " club" : ""}, Saint Joseph's University

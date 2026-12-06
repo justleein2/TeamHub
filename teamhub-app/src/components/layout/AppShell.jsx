@@ -42,7 +42,7 @@ export function RequireAuth() {
 
 export default function AppShell() {
   const navigate = useNavigate();
-  const { displayName, signOut } = useAuth();
+  const { displayName, signOut, profile } = useAuth();
   const [signOutError, setSignOutError] = useState("");
   const { pathname } = useLocation();
   const wide = pathname.toLowerCase().startsWith("/schedule");
@@ -100,7 +100,7 @@ export default function AppShell() {
               className="-m-1.5 flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1.5 transition-colors hover:bg-white/10"
               title="View your profile"
             >
-              <Avatar name={displayName || "?"} size={38} />
+              <Avatar name={displayName || "?"} url={profile?.photoUrl} size={38} />
               <p className="min-w-0 flex-1 truncate text-sm font-semibold">{displayName}</p>
             </Link>
             <button

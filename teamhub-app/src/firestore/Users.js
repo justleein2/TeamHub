@@ -1,4 +1,4 @@
-import { collection, getDocs, limit, query, where, writeBatch } from "firebase/firestore";
+import { collection, doc, getDocs, limit, query, updateDoc, where, writeBatch } from "firebase/firestore";
 import { db } from "../firebase";
 import { buildSearchTokens, MAX_PREFIX } from "../lib/search";
 
@@ -21,4 +21,22 @@ export async function searchUsers(term, { max = 8 } = {}) {
     .map((d) => ({ id: d.id, ...d.data() }))
     .filter((u) => words.slice(1).every((w) => u.searchTokens?.includes(w.slice(0, MAX_PREFIX))))
     .slice(0, max);
+}
+
+// Update user profile 
+export async function updateProfile(username, { firstName, lastName, photoUrl, email }) {
+  const cleanPhoto = (photoUrl ?? "").trim();
+  if (cleanPhoto && !/^https?:\/\//i.test(cleanPhoto)) {
+    throw new Error("Profile picture must be a link that starts with https://");
+  }
+
+  const fields = {
+    firstName: firstName.trim(),
+    lastName: lastName.trim(),
+    photoUrl: cleanPhoto || null,
+    // Keep people search working when names change (same as sign-up)
+    searchTokens: buildSearchTokens(firstName, lastName, username, (email ?? "").split("@")[0]),
+  };
+  await updateDoc(doc(db, USERS_COLLECTION, username), fields);
+  return fields;
 }

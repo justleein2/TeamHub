@@ -313,7 +313,7 @@ export default function HomePage() {
                       to={`/teams/${post.teamId}`}
                       className="flex items-center gap-2 text-sm font-semibold text-muted hover:text-ink"
                     >
-                      <TeamCrest name={teamName} size={24} /> {teamName}
+                      <TeamCrest name={teamName} url={teamsById.get(post.teamId)?.photoUrl} size={24} /> {teamName}
                     </Link>
                     <PostCard
                       item={post}
@@ -404,7 +404,7 @@ export default function HomePage() {
                       to={`/teams/${team.id}`}
                       className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-surface"
                     >
-                      <TeamCrest name={team.name} size={32} />
+                      <TeamCrest name={team.name} url={team.photoUrl} size={32} />
                       <span className="truncate font-medium">{team.name}</span>
                     </Link>
                   </li>
