@@ -207,7 +207,7 @@ function Composer({ onPost }) {
   );
 }
 
-function PostCard({
+export function PostCard({
   item,
   currentUserId,
   likeUpdating,

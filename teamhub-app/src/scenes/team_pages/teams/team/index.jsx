@@ -7,9 +7,8 @@ import Schedule from "../../../../components/team/Events";
 import Updates from "../../../../components/team/Updates";
 import Roster from "../../../../components/team/Roster";
 import TeamChat from "../../../../components/team/TeamChat";
-import ActivityPicker from "../../../../components/team/ActivityPicker"
 import { activityName } from "../../../../lib/activities";
-import { fullName } from "../../../../lib/format";
+import { cx } from "../../../../lib/format";
 import { useAuth } from "../../../../context/AuthContext";
 import {
   canPostOnTeam,

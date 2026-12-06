@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import Button from "../../components/ui/Button";
 import Icon from "../../components/ui/Icon";
 import { cx } from "../../lib/format";
+import FilterTabs from "../../components/ui/FilterTabs";
 import Thread from "../../components/messages/Thread";
 import NewConversation from "../../components/messages/NewConversation";
 import ConversationList from "../../components/messages/ConversationList";
@@ -113,22 +114,7 @@ export default function Messages() {
               <Icon name="plus" size={16} /> New message
             </Button>
             {/* Left: filters */}
-            <div role="tablist" aria-label="Filter messages" className="inline-flex gap-1 rounded-lg bg-surface-sunk p-1">
-              {FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  role="tab"
-                  aria-selected={filter === f.id}
-                  onClick={() => setFilter(f.id)}
-                  className={cx(
-                    "rounded-md px-3 py-1.5 text-sm font-medium",
-                    filter === f.id ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
-                  )}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
+            <FilterTabs options={FILTERS} value={filter} onChange={setFilter} label="Filter messages" />
           </div>
         </div>
       <div className="-mx-4 grid min-h-0 flex-1 border-line sm:-mx-6 lg:mx-0 lg:grid-cols-[320px_1fr] lg:overflow-hidden lg:rounded-2xl lg:border lg:bg-surface">

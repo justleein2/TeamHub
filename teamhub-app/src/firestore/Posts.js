@@ -10,6 +10,9 @@ import {
   setDoc,
   updateDoc,
   writeBatch,
+  collectionGroup,
+  limit,
+  startAfter,
 } from "firebase/firestore";
 import { auth, db } from "../firebase";
 
@@ -162,6 +165,47 @@ export async function getPosts(teamId) {
   );
 }
 
+// Newest posts from every team
+export async function getRecentPosts({ after = null, pageSize = 10, teamIds = null } = {}) {
+  // Following / My teams with no teams: nothing to fetch
+  if (teamIds && teamIds.length === 0) return { posts: [], cursor: null, hasMore: false };
+    const q = query(
+    collectionGroup(db, POSTS_COLLECTION),
+    orderBy("createdAt", "desc"),
+    ...(after ? [startAfter(after)] : []),
+    limit(pageSize)
+  );
+
+  const snap = await getDocs(q);
+
+  const posts = await Promise.all(
+    snap.docs.map(async (postDoc) => {
+      const data = postDoc.data();
+      const teamId = postDoc.ref.parent.parent.id; 
+      const reactionSnap = await getDocs(reactionsRef(teamId, postDoc.id));
+
+      return {
+        id: postDoc.id,
+        teamId,
+        ...data,
+        description: data.description ?? data.caption ?? "",
+        createdAt: data.createdAt?.toDate() ?? null,
+        editedAt: data.editedAt?.toDate() ?? null,
+        likeCount: reactionSnap.size,
+        likedByCurrentUser: reactionSnap.docs.some(
+          (reaction) => reaction.id === auth.currentUser?.uid
+        ),
+      };
+    })
+  );
+
+  return {
+    posts,
+    cursor: snap.docs.at(-1) ?? after,
+    hasMore: snap.size === pageSize,
+  };
+}
+
 // Create a new post.
 export async function createPost(teamId, fields) {
   const user = requireUser();
@@ -173,6 +217,7 @@ export async function createPost(teamId, fields) {
   const newPostRef = doc(postsRef(teamId));
 
   await setDoc(newPostRef, {
+    teamId,
     title,
     description,
     authorId: user.uid,

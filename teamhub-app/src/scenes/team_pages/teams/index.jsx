@@ -7,8 +7,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { getFollowedTeamIds, getMyPendingTeams, getTeams } from "../../../firestore/Teams";
 import { activityName } from "../../../lib/activities";
 import { cx } from "../../../lib/format";
-
-const role = "coach";
+import FilterTabs from "../../../components/ui/FilterTabs";
 
 const FILTERS = [
   { id: "all", label: "All" },
@@ -86,11 +85,9 @@ export default function Teams() {
         title="Teams"
         description="Find an SJU club team and follow it to get its updates."
         actions={
-          role === "coach" && (
-            <ButtonLink to="/Teams/Create-Team">
-              <Icon name="plus" size={18} /> Create team
-            </ButtonLink>
-          )
+          <ButtonLink to="/Teams/Create-Team">
+            <Icon name="plus" size={18} /> Create team
+          </ButtonLink>
         }
       />
 
@@ -110,22 +107,7 @@ export default function Teams() {
             className="w-full rounded-lg border border-line bg-surface py-2.5 pl-10 pr-3.5 text-[15px] focus:border-crimson focus:outline-none focus:ring-2 focus:ring-crimson/25"
           />
         </label>
-        <div role="tablist" aria-label="Filter teams" className="flex gap-1 rounded-lg bg-surface-sunk p-1">
-          {FILTERS.map((item) => (
-            <button
-              key={item.id}
-              role="tab"
-              aria-selected={filter === item.id}
-              onClick={() => setFilter(item.id)}
-              className={cx(
-                "rounded-md px-3 py-1.5 text-sm font-medium",
-                filter === item.id ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <FilterTabs options={FILTERS} value={filter} onChange={setFilter} label="Filter teams" />
       </div>
 
       {pending.length > 0 && (

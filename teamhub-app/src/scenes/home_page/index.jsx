@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { EmptyState, Spinner } from "../../components/ui/misc";
-import { AnnouncementCard, EventItem, TeamCrest } from "../../components/team/TeamBits";
+import { EventItem, TeamCrest } from "../../components/team/TeamBits";
 import { useAuth } from "../../context/AuthContext";
-import { cx } from "../../lib/format";
+import FilterTabs from "../../components/ui/FilterTabs";
+import Button from "../../components/ui/Button";
+import { PostCard } from "../../components/team/Updates";
+import { getRecentPosts, togglePostLike } from "../../firestore/Posts";
 import {
   getAllTeamEvents,
   getFollowedTeamIds,
@@ -12,39 +15,8 @@ import {
   isTeamMember,
 } from "../../firestore/Teams";
 
-const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
-const now = Date.now();
-
-const role = "player";
-
-const SAMPLE_TEAMS = [
-  { id: "ice-hockey", name: "SJU Club Ice Hockey" },
-  { id: "lacrosse", name: "SJU Club Lacrosse" },
-];
-
-const SAMPLE_FEED = [
-  {
-    id: "a1",
-    title: "Practice moved to 7 PM",
-    body: "Ice time shifted this week. Bring both jerseys.",
-    pinned: true,
-    authorName: "Coach Rivera",
-    createdAt: new Date(now - 3 * HOUR),
-    team: SAMPLE_TEAMS[0],
-  },
-  {
-    id: "a2",
-    title: "Spring schedule posted",
-    body: "Check the schedule tab for home and away dates.",
-    pinned: false,
-    authorName: "Coach Miller",
-    createdAt: new Date(now - 2 * DAY),
-    team: SAMPLE_TEAMS[1],
-  },
-];
-
 const MAX_UPCOMING_EVENTS = 5;
+const POSTS_PAGE_SIZE = 10;
 
 const EVENT_FILTERS = [
   { id: "all", label: "All" },
@@ -62,6 +34,11 @@ const EMPTY_EVENT_MESSAGES = {
 function endOfWeek(date = new Date()) {
   const end = new Date(date);
   const daysUntilSunday = (7 - date.getDay()) % 7; // getDay(): Sunday = 0
+  const EMPTY_POST_MESSAGES = {
+    all: "Posts from teams will show up here.",
+    following: "No posts yet from teams you follow.",
+    mine: "No posts yet from teams you're on.",
+  };
   end.setDate(date.getDate() + daysUntilSunday);
   end.setHours(23, 59, 59, 999);
   return end;
@@ -150,6 +127,86 @@ export default function HomePage() {
     };
   }, [user?.uid]);
 
+  const [posts, setPosts] = useState([]);
+  const [postsCursor, setPostsCursor] = useState(null);
+  const [hasMorePosts, setHasMorePosts] = useState(false);
+  const [postsLoading, setPostsLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [postsError, setPostsError] = useState("");
+  const [likeUpdatingId, setLikeUpdatingId] = useState(null);
+  const [postFilter, setPostFilter] = useState("all");
+
+  // First page of posts
+  useEffect(() => {
+    if (!user?.uid) return undefined;
+    let cancelled = false;
+
+    getRecentPosts({ pageSize: POSTS_PAGE_SIZE })
+      .then(({ posts, cursor, hasMore }) => {
+        if (cancelled) return;
+        setPosts(posts);
+        setPostsCursor(cursor);
+        setHasMorePosts(hasMore);
+        setPostsError("");
+      })
+      .catch((err) => {
+        console.error("Couldn't load posts on home page:", err);
+        if (!cancelled) setPostsError("Couldn't load posts.");
+      })
+      .finally(() => {
+        if (!cancelled) setPostsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid]);
+
+  // "View more" next page, added under the ones already shown
+  const loadMorePosts = async () => {
+    setLoadingMore(true);
+    setPostsError("");
+    try {
+      const { posts: more, cursor, hasMore } = await getRecentPosts({
+        after: postsCursor,
+        pageSize: POSTS_PAGE_SIZE,
+        teamIds: postTeamIds,
+      });
+      setPosts((list) => [...list, ...more]);
+      setPostsCursor(cursor);
+      setHasMorePosts(hasMore);
+    } catch (err) {
+      console.error(err);
+      setPostsError("Couldn't load more posts.");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+  
+
+  const toggleLike = async (post) => {
+    setLikeUpdatingId(post.id);
+    try {
+      await togglePostLike(post.teamId, post.id);
+      setPosts((list) =>
+        list.map((p) =>
+          p.id === post.id && p.teamId === post.teamId
+            ? {
+                ...p,
+                likedByCurrentUser: !p.likedByCurrentUser,
+                likeCount: p.likeCount + (p.likedByCurrentUser ? -1 : 1),
+              }
+            : p
+        )
+      );
+    } catch (err) {
+      console.error(err);
+      setPostsError("Couldn't update your like.");
+    } finally {
+      setLikeUpdatingId(null);
+    }
+  };
+
   const eventsLoading = !user?.uid || eventsResult.userId !== user.uid;
   const eventsError = eventsLoading ? "" : eventsResult.error;
 
@@ -158,16 +215,52 @@ export default function HomePage() {
   const teamsById = new Map(eventsResult.teams.map((team) => [team.id, team]));
   const followedIds = new Set(eventsResult.followedIds);
 
+  // Which teams the post filter asks Firestore for (null = all teams)
+  const postTeamIds =
+    postFilter === "following"
+      ? eventsResult.followedIds.filter((id) => teamsById.has(id))
+      : postFilter === "mine"
+        ? eventsResult.teams.filter((t) => isTeamMember(t, user?.uid)).map((t) => t.id)
+        : null;
+  const postTeamKey = postTeamIds ? postTeamIds.join(",") : "all";
+
+  // First page of posts, reloaded whenever the filter changes
+  useEffect(() => {
+    if (!user?.uid || eventsLoading) return undefined;
+    let cancelled = false;
+    const teamIds = postTeamKey === "all" ? null : postTeamKey.split(",").filter(Boolean);
+
+    getRecentPosts({ pageSize: POSTS_PAGE_SIZE, teamIds })
+      .then(({ posts, cursor, hasMore }) => {
+        if (cancelled) return;
+        setPosts(posts);
+        setPostsCursor(cursor);
+        setHasMorePosts(hasMore);
+        setPostsError("");
+      })
+      .catch((err) => {
+        console.error("Couldn't load posts on home page:", err);
+        if (!cancelled) setPostsError("Couldn't load posts.");
+      })
+      .finally(() => {
+        if (!cancelled) setPostsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, eventsLoading, postTeamKey]);
+
   const upcomingEvents = eventsLoading
     ? []
     : eventsResult.events
         .filter((event) => {
           const onTeam = isTeamMember(teamsById.get(event.teamId), user.uid);
 
-          // Team-only events are just for people on that team.
+          // Team only events are just for people on that team.
           if (event.visibility === "team" && !onTeam) return false;
 
-          // Not over yet, and starts before Sunday night.
+          // Not over yet and starts before Sunday night.
           const start = new Date(event.start);
           const end = new Date(event.end ?? event.start);
           if (end < currentTime || start > weekEnd) return false;
@@ -177,6 +270,9 @@ export default function HomePage() {
           return true;
         })
         .slice(0, MAX_UPCOMING_EVENTS);
+
+        // Hide posts from teams that aren't approved yet 
+        const feedPosts = eventsLoading ? posts : posts.filter((p) => teamsById.has(p.teamId));
 
   return (
     <>
@@ -190,18 +286,61 @@ export default function HomePage() {
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section aria-labelledby="feed-h">
-          <h2 id="feed-h" className="mb-4 text-xl font-semibold">
-            Latest updates
-          </h2>
-          {SAMPLE_FEED.length ? (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h2 id="feed-h" className="text-xl font-semibold">
+              Latest updates
+            </h2>
+            <FilterTabs
+              options={EVENT_FILTERS}
+              value={postFilter}
+              onChange={(f) => {
+                setPostFilter(f);
+                setPostsLoading(true);
+              }}
+              label="Filter posts"
+            />
+          </div>
+          {postsError && <p className="mb-4 text-sm text-danger">{postsError}</p>}
+          {postsLoading ? (
+            <Spinner />
+          ) : feedPosts.length ? (
             <div className="flex flex-col gap-4">
-              {SAMPLE_FEED.map((a) => (
-                <AnnouncementCard key={`${a.team.id}-${a.id}`} item={a} teamName={a.team.name} teamId={a.team.id} />
-              ))}
+              {feedPosts.map((post) => {
+                const teamName = teamsById.get(post.teamId)?.name ?? "Team";
+                return (
+                  <div key={`${post.teamId}-${post.id}`} className="flex flex-col gap-2">
+                    <Link
+                      to={`/teams/${post.teamId}`}
+                      className="flex items-center gap-2 text-sm font-semibold text-muted hover:text-ink"
+                    >
+                      <TeamCrest name={teamName} size={24} /> {teamName}
+                    </Link>
+                    <PostCard
+                      item={post}
+                      currentUserId={user?.uid}
+                      likeUpdating={likeUpdatingId === post.id}
+                      pinUpdating={false}
+                      actionsDisabled={false}
+                      canPin={false}
+                      canEdit={false}
+                      canDelete={false}
+                      onToggleLike={() => toggleLike(post)}
+                      onTogglePin={() => {}}
+                      onEdit={async () => {}}
+                      onDelete={async () => {}}
+                    />
+                  </div>
+                );
+              })}
+              {hasMorePosts && (
+                <Button variant="secondary" onClick={loadMorePosts} loading={loadingMore} className="self-center">
+                  View more
+                </Button>
+              )}
             </div>
           ) : (
-            <EmptyState icon="megaphone" title="No announcements yet">
-              {role === "coach" ? "Open one of your teams to post the first update." : "Updates from coaches will show up here."}
+            <EmptyState icon="megaphone" title="No posts yet">
+              {EMPTY_POST_MESSAGES[postFilter]}
             </EmptyState>
           )}
         </section>
@@ -212,26 +351,13 @@ export default function HomePage() {
               Coming up
             </h2>
 
-            <div
-              role="group"
-              aria-label="Filter events"
-              className="mb-4 inline-flex gap-1 rounded-lg bg-surface-sunk p-1"
-            >
-              {EVENT_FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  aria-pressed={eventFilter === f.id}
-                  onClick={() => setEventFilter(f.id)}
-                  className={cx(
-                    "rounded-md px-3 py-1.5 text-sm font-medium",
-                    eventFilter === f.id ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
-                  )}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
+            <FilterTabs
+              options={EVENT_FILTERS}
+              value={eventFilter}
+              onChange={setEventFilter}
+              label="Filter events"
+              className="mb-4"
+            />
 
             {eventsLoading ? (
               <Spinner />
