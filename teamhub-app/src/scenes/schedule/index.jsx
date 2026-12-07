@@ -3,7 +3,7 @@ import { CalendarView } from "../../components/team/Events";
 import { EventItem } from "../../components/team/TeamBits";
 import { getAllTeamEvents, getFollowedTeamIds, getTeams, isTeamMember } from "../../firestore/Teams";
 import { cx, eventColor } from "../../lib/format";
-import { PageHeader } from "../../components/ui/misc";
+import { EmptyState, PageHeader } from "../../components/ui/misc";
 import { useAuth } from "../../context/AuthContext";
 import Select from "../../components/ui/Select";
 
@@ -46,6 +46,8 @@ export default function Schedule() {
   const { user } = useAuth();
   const [events, setEvents] = useState(null);
   const [followed, setFollowed] = useState(new Set());
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [now] = useState(() => Date.now());
 
   // null = loading
@@ -66,6 +68,7 @@ export default function Schedule() {
     Promise.all([getTeams(), getAllTeamEvents(), getFollowedTeamIds(user.uid)])
       .then(([teamList, eventList, followedTeamIds]) => {
         if (cancelled) return;
+        setLoadError(false);
         setTeams(teamList.sort((a, b) => a.name.localeCompare(b.name)));
         setEvents(eventList);
         setFollowed(new Set(followedTeamIds));
@@ -73,15 +76,24 @@ export default function Schedule() {
       .catch((err) => {
         console.error(err);
         if (!cancelled) {
-          setTeams([]);
-          setEvents([]);
+          setLoadError(true);
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [user?.uid]);
+  }, [user?.uid, retry]);
+
+  if (loadError) return (
+    <EmptyState icon="calendar" title="Couldn't load the schedule" action={
+      <button type="button" className="underline" onClick={() => {
+        setLoadError(false);
+        setEvents(null);
+        setRetry((n) => n + 1);
+      }}>Retry</button>
+    }>Please try again.</EmptyState>
+  );
 
   if (events === null) return <p className="text-muted">Loading schedule…</p>;
 

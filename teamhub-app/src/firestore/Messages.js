@@ -17,6 +17,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { db } from "../firebase";
+import { directConversationId } from "../lib/messageHelpers.js";
 
 // Conversations Expire 5 days after sent 
 // Used to Conserve DB sapce 
@@ -27,13 +28,12 @@ const notExpired = (data) => !data.expireAt || data.expireAt.toMillis() > Date.n
 export const CONV_COLLECTION = "messages";
 
 // Same id for both people, so a chat between two users is always the same document
-export const directConversationId = (a, b) => "dm_" + [a, b].sort().join("_");
+export { directConversationId };
 
-// Creates the conversation (if it doesn't exist yet) and sends the first message
-export async function sendFirstMessage(me, other, text) {
+// Find or create a 1-on-1 conversation, shared by both entry points.
+export async function openDirectConversation(me, other) {
   const id = directConversationId(me.uid, other.uid);
   const ref = doc(db, CONV_COLLECTION, id);
-
   if (!(await getDoc(ref)).exists()) {
     await setDoc(ref, {
       title: "",
@@ -44,26 +44,13 @@ export async function sendFirstMessage(me, other, text) {
       expireAt: fiveDaysFromNow(),
     });
   }
-
-  await sendMessage(id, me, text);
   return id;
 }
 
-// Find or create a 1-on-1 conversation
-// ID is the same for both parties 
-export async function openDirectConversation(me, other) {
-  const id = "dm_" + [me.uid, other.uid].sort().join("_");
-  const ref = doc(db, CONV_COLLECTION, id);
-  if (!(await getDoc(ref)).exists()) {
-    await setDoc(ref, {
-      title: "",
-      participants: [me.uid, other.uid],
-      participantNames: { [me.uid]: me.name, [other.uid]: other.name },
-      lastMessage: "",
-      updatedAt: serverTimestamp(),
-      expireAt: fiveDaysFromNow(),
-    });
-  }
+// Creates the conversation (if needed) and sends the first message.
+export async function sendFirstMessage(me, other, text) {
+  const id = await openDirectConversation(me, other);
+  await sendMessage(id, me, text);
   return id;
 }
 
