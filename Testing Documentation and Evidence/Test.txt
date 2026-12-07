@@ -1,0 +1,61 @@
+PS C:\Users\bduff\Documents\GitHub\TeamHub\teamhub-app> npm test
+npm notice run teamhub-app@0.0.0 test
+npm notice run node --test tests/unit/helpers.test.js tests/unit/format.test.js
+✔ zero epoch (4.6225ms)
+✔ invalid Date (0.1995ms)
+✔ invalid timestamp shape (0.1323ms)
+✔ invalid timestamp return (0.1367ms)
+✔ timestamp returning a non-Date value (0.123ms)
+✔ timestamp conversion throws (0.1385ms)
+✔ format: full name (1.0822ms)
+✔ format: missing last name (0.6405ms)
+✔ format: missing profile (0.1141ms)
+✔ format: initials (0.1976ms)
+✔ format: blank name (0.1225ms)
+✔ format: invalid string (0.1631ms)
+✔ format: null timestamp (0.274ms)
+✔ format: ISO date (3.61ms)
+✔ format: Firestore timestamp shape (0.1734ms)
+✔ format: relative time (0.2341ms)
+✔ format: conditional classes (0.1157ms)
+✔ format: all-day event time (0.1475ms)
+✔ format: all-day date UTC (17.5727ms)
+✔ format: same-day event date (0.3696ms)
+✔ format: public event color (0.0699ms)
+✔ format: private event color (0.0534ms)
+✔ search: prefixes (0.2602ms)
+✔ search: lowercase (0.1455ms)
+✔ search: duplicates (0.0695ms)
+✔ search: empty (0.0863ms)
+✔ search: prefix boundary (0.0761ms)
+✔ activity: sport (0.0722ms)
+✔ activity: club (0.0456ms)
+✔ activity: unknown (0.0748ms)
+✔ teams: normalize name (0.1649ms)
+✔ teams: invalid name (0.0463ms)
+✔ teams: coach can post (0.06ms)
+✔ teams: authorized player can post (0.0445ms)
+✔ teams: follower cannot post (0.0439ms)
+✔ teams: signed out cannot post (0.0455ms)
+✔ teams: member (0.0539ms)
+✔ messages: stable ID (0.077ms)
+✔ messages: expected ID (0.0435ms)
+✔ roster: valid input (0.1834ms)
+✔ roster: blank name (0.3222ms)
+✔ roster: invalid role (0.1099ms)
+✔ roster: negative number (0.0899ms)
+✔ roster: fractional number (0.1101ms)
+✔ roster: zero number (0.0911ms)
+✔ roster: missing custom role (0.1341ms)
+✔ roster: custom label (0.0908ms)
+✔ roster: coach label (0.0584ms)
+✔ roster: contact preference (0.0516ms)
+ℹ tests 49
+ℹ suites 0
+ℹ pass 49
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 192.0193
+PS C:\Users\bduff\Documents\GitHub\TeamHub\teamhub-app>
