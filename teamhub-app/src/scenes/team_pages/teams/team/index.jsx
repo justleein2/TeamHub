@@ -294,7 +294,7 @@ export default function TeamPage() {
           isMember={isMember}
         />
         )}
-        {tab === "schedule" && <Schedule teamId={teamId} canManage={canManageTeam} />}
+        {tab === "schedule" && <Schedule teamId={teamId} canManage={canManageTeam} isMember={isMember} />}
         {tab === "roster" && (
           <Roster
             title="Roster"

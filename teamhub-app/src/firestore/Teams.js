@@ -15,7 +15,7 @@ import {
 import { auth, db } from "../firebase";
 import { CONV_COLLECTION, teamChatId } from "./Messages";
 import { cleanMember } from "./Roster";
-import { teamIdFromName } from "../lib/teamHelpers.js";
+import { teamIdFromName, isTeamMember } from "../lib/teamHelpers.js";
 export { normalizeName, teamIdFromName, canPostOnTeam, isTeamMember } from "../lib/teamHelpers.js";
 
 export const TEAMS_COLLECTION = "teams";
@@ -98,9 +98,10 @@ export async function setTeamFollowing(userId, teamId, shouldFollow) {
   });
 }
 
-export async function getTeamEvents(id) {
+export async function getTeamEvents(id, { publicOnly = false } = {}) {
   const q = query(
     collection(db, TEAMS_COLLECTION, id, "events"),
+    ...(publicOnly ? [where("visibility", "==", "public")] : []),
     orderBy("start"),
   );
   const snap = await getDocs(q);
@@ -299,11 +300,11 @@ export async function createTeam({
   return id;
 }
 
-export async function getAllTeamEvents() {
+export async function getAllTeamEvents(uid) {
   const teams = await getTeams();
   const perTeam = await Promise.all(
     teams.map(async (team) =>
-      (await getTeamEvents(team.id)).map((event) => ({
+      (await getTeamEvents(team.id, { publicOnly: !isTeamMember(team, uid) })).map((event) => ({
         ...event,
         teamId: team.id,
         teamName: team.name,

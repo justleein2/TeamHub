@@ -4,8 +4,8 @@ import Icon from "../../../../components/ui/Icon";
 import { FormAlert } from "../../../../components/ui/Field";
 import NotFound from "../../../not_found";
 import { useAuth } from "../../../../context/AuthContext";
-import { getEvent, getTeam, isApproved } from "../../../../firestore/Teams";
 import { eventFullDate, eventTime, mapsUrl } from "../../../../lib/format";
+import { getEvent, getTeam, isApproved, isTeamMember } from "../../../../firestore/Teams";
 
 export default function EventPage() {
   const { teamId, eventId } = useParams();
@@ -26,7 +26,7 @@ export default function EventPage() {
       })
       .catch((err) => {
         console.error(err);
-        if (!cancelled) setError("Couldn't load this event.");
+        if (!cancelled && err.code !== "permission-denied") setError("Couldn't load this event.");
       })
       .finally(() => !cancelled && setLoading(false));
     return () => { cancelled = true; };
@@ -38,6 +38,7 @@ export default function EventPage() {
   // Missing event, or a pending team that this user isn't an admin of
   const isAdmin = Boolean(user && team?.admins?.includes(user.uid));
   if (!team || !event || (!isApproved(team) && !isAdmin)) return <NotFound />;
+  if (event.visibility === "team" && !isTeamMember(team, user?.uid)) return <NotFound />;
 
   return (
     <div className="max-w-2xl">

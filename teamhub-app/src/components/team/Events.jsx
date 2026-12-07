@@ -6,9 +6,7 @@ import { EventItem } from "./TeamBits";
 import { cx, eventColor } from "../../lib/format";
 import { db } from "../../firebase";
 import Button from "../../components/ui/Button";
-import { addDoc, collection, deleteDoc, deleteField, doc, onSnapshot, orderBy, query, updateDoc } from "firebase/firestore";
-// TODO: Comments 
-
+import { where, addDoc, collection, deleteDoc, deleteField, doc, onSnapshot, orderBy, query, updateDoc } from "firebase/firestore";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; 
@@ -246,7 +244,7 @@ function EventForm({ initial, onSave, onCancel }) {
 
 const PAGE_SIZE = 5;
 
-export default function Schedule({ teamId, canManage = false }) {
+export default function Schedule({ teamId, canManage = false, isMember = false }) {
   const [events, setEvents] = useState(null); // null = still loading
   const [showPast, setShowPast] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -257,7 +255,11 @@ export default function Schedule({ teamId, canManage = false }) {
   useEffect(() => {
     if (!teamId) return;
     // "teams" must match the top-level collection that getTeam() reads from (see src/firestore/Teams.js).
-    const q = query(collection(db, "teams", teamId, "events"), orderBy("start"));
+    const q = query(
+      collection(db, "teams", teamId, "events"),
+      ...(isMember || canManage ? [] : [where("visibility", "==", "public")]),
+      orderBy("start"),
+    );
     const unsub = onSnapshot(
       q,
       (snap) => setEvents(snap.docs.map((d) => ({ id: d.id, teamId, ...d.data() }))),
@@ -267,7 +269,7 @@ export default function Schedule({ teamId, canManage = false }) {
       }
     );
     return unsub;
-  }, [teamId]);
+  }, [teamId, isMember, canManage]);
 
   // The onSnapshot listener above picks up adds and removes automatically.
   const addEvent = (data) => addDoc(collection(db, "teams", teamId, "events"), data);
@@ -304,7 +306,8 @@ export default function Schedule({ teamId, canManage = false }) {
   const renderEdit = (ev) => (form?.event && form.event.id === ev.id ? renderForm() : null);
 
   if (events === null) return <p className="text-muted">Loading schedule…</p>;
-
+  
+  const visibleEvents = isMember || canManage ? events : events.filter((e) => e.visibility !== "team");
   const current = Date.now();
   const upcoming = events.filter((e) => new Date(e.end ?? e.start).getTime() >= current);
   const past = events.filter((e) => new Date(e.end ?? e.start).getTime() < current).reverse();
@@ -344,10 +347,10 @@ export default function Schedule({ teamId, canManage = false }) {
         </div>
       )}
 
-      {events.length === 0 ? (
+      {visibleEvents.length === 0 ? (
         <p className="text-muted">No Planned Events</p>
       ) : view === "calendar" ? (
-        <CalendarView events={events} onEdit={onEdit} onRemove={onRemove} renderEdit={renderEdit} />
+        <CalendarView visibleEvents={visibleEvents} onEdit={onEdit} onRemove={onRemove} renderEdit={renderEdit} />
       ) : (
         <>
           {upcoming.length ? (
@@ -372,7 +375,7 @@ export default function Schedule({ teamId, canManage = false }) {
           {past.length > 0 && (
             <div className="mt-8">
               <button onClick={() => setShowPast((s) => !s)} className="text-sm font-semibold text-crimson-ink hover:underline" aria-expanded={showPast}>
-                {showPast ? "Hide past events" : `Show ${past.length} past ${past.length === 1 ? "event" : "events"}`}
+                {showPast ? "Hide past events" : `Show ${past.length} past ${past.length === 1 ? "event" : "visibleEvents"}`}
               </button>
               {showPast && (
                 <ul className="mt-3 flex flex-col gap-3 opacity-75">
