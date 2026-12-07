@@ -65,7 +65,7 @@ export default function Schedule() {
   useEffect(() => {
     if (!user?.uid) return undefined;
     let cancelled = false;
-    Promise.all([getTeams(), getAllTeamEvents(), getFollowedTeamIds(user.uid)])
+    Promise.all([getTeams(), getAllTeamEvents(user.uid), getFollowedTeamIds(user.uid)])
       .then(([teamList, eventList, followedTeamIds]) => {
         if (cancelled) return;
         setLoadError(false);

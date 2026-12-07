@@ -106,7 +106,7 @@ export default function HomePage() {
     let cancelled = false;
     const userId = user.uid;
 
-    Promise.all([getTeams(), getAllTeamEvents(), getFollowedTeamIds(userId)])
+    Promise.all([getTeams(), getAllTeamEvents(userId), getFollowedTeamIds(userId)])
       .then(([teams, events, followedIds]) => {
         if (!cancelled) setEventsResult({ userId, teams, events, followedIds, error: "" });
       })

@@ -116,7 +116,6 @@ export default function CreateAccount() {
       } else if (err.code === "auth/invalid-email") {
         setErrors({ email: "That email address isn't valid." });
       } else {
-        // TODO: switch back to the plain message once sign-up works
         setErrors({ form: `Unable to create account (${err.code || err.message}).` });
       }
     } finally {
