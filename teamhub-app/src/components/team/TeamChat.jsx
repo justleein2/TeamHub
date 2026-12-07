@@ -3,7 +3,7 @@ import { FormAlert } from "../ui/Field";
 import Thread from "../messages/Thread";
 import { teamChatId, watchMessages, sendMessage } from "../../firestore/Messages";
 
-export default function TeamChat({ teamId, teamName, me }) {
+export default function TeamChat({ teamId, teamName, teamPhotoUrl, me }) {
   const id = teamChatId(teamId);
   const [messages, setMessages] = useState([]);
   const [error, setError] = useState("");
@@ -26,7 +26,7 @@ export default function TeamChat({ teamId, teamName, me }) {
 <div className="flex h-[70dvh] flex-col overflow-hidden rounded-xl border border-line bg-surface">
       {error && <FormAlert>{error}</FormAlert>}
       <Thread
-        conversation={{ id, title: `${teamName} chat`, participants: [], participantNames: {} }}
+        conversation={{ id, type: "team", teamName, photoUrl: teamPhotoUrl, title: `${teamName} chat`, participants: [], participantNames: {} }}
         messages={messages}
         uid={me.uid}
         onSend={send}

@@ -6,6 +6,7 @@ import Button from "./Button";
 import Dialog from "./Dialog";
 import { TextField } from "./Field";
 import Icon from "./Icon";
+import { toDirectImageUrl } from "../../lib/images";
 
 /** Shows the image at `url`, or initials if there is no URL or it fails to load. */
 export function PictureFrame({ url, name, shape = "circle", size = 112 }) {
@@ -20,7 +21,7 @@ export function PictureFrame({ url, name, shape = "circle", size = 112 }) {
       style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }}
     >
       {showImage ? (
-        <img src={url} alt="" className="size-full object-cover" onError={() => setFailedUrl(url)} />
+        <img src={url} alt="" className="size-full object-cover" onError={() => setFailedUrl(url)} referrerPolicy="no-referrer"/>
       ) : (
         <span aria-hidden="true">{initials(name || "?")}</span>
       )}
@@ -60,7 +61,13 @@ export default function ImagePicker({ url, name, onChange, buttonLabel, dialogTi
   };
 
   const apply = () => {
-    const clean = draft.trim();
+    let clean;
+    try {
+      clean = toDirectImageUrl(draft);
+    } catch (err) {
+      setError(err.message);
+      return;
+    }
     if (clean && !isHttpUrl(clean)) {
       setError("Enter a full link that starts with https://");
       return;
@@ -69,11 +76,18 @@ export default function ImagePicker({ url, name, onChange, buttonLabel, dialogTi
     setOpen(false);
   };
 
-  const validDraft = isHttpUrl(draft.trim());
+// Preview what will actually be saved 
+  let previewUrl = "";
+  try {
+    previewUrl = toDirectImageUrl(draft);
+  } catch {
+    previewUrl = ""; 
+  }
+  const validDraft = isHttpUrl(previewUrl);
 
   return (
     <div className="flex flex-col items-center gap-3">
-      <PictureFrame url={url} name={name} shape={shape} />
+      <PictureFrame url={url} name={name} shape={shape} referrerPolicy="no-referrer"/>
       <Button variant="secondary" size="sm" onClick={openDialog}>
         <Icon name="camera" size={16} /> {buttonLabel}
       </Button>
@@ -129,7 +143,7 @@ export default function ImagePicker({ url, name, onChange, buttonLabel, dialogTi
         <div className="mt-4 flex items-center gap-4 rounded-xl bg-surface-sunk p-3">
           <span className={cx("flex size-16 shrink-0 items-center justify-center overflow-hidden bg-line", shape === "circle" ? "rounded-full" : "rounded-xl")}>
             {validDraft && !previewFailed ? (
-              <img src={draft.trim()} alt="Preview" className="size-full object-cover" onError={() => setPreviewFailed(true)} />
+              <img src={previewUrl} alt="Preview" className="size-full object-cover" onError={() => setPreviewFailed(true)} referrerPolicy="no-referrer"/>
             ) : (
               <Icon name="camera" className="text-muted" />
             )}

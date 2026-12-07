@@ -314,6 +314,7 @@ export default function TeamPage() {
           <TeamChat
             teamId={teamId}
             teamName={team.name}
+            teamPhotoUrl={team.photoUrl}
             me={{ uid: user.uid, name: displayName }}
           />
         )}

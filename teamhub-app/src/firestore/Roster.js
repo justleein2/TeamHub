@@ -23,6 +23,7 @@ const ROSTER_COLLECTION = "roster";
 export const ROSTER_ROLES = [
   { value: "admin", label: "Admin" },
   { value: "coach", label: "Coach" },
+  { value: "captain", label: "Captain" },
   { value: "leader", label: "Team Leader" },
   { value: "player", label: "Player" },
   { value: "member", label: "Member" },
