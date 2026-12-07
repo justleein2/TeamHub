@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Button from "../ui/Button";
 import { FormAlert } from "../ui/Field";
@@ -6,6 +6,7 @@ import Icon from "../ui/Icon";
 import { Avatar, EmptyState } from "../ui/misc";
 import RosterForm from "./RosterForm";
 import { directConversationId } from "../../firestore/Messages";
+import { getUserPhotos } from "../../firestore/Users";
 import {
   addRosterMember,
   updateRosterMember,
@@ -19,6 +20,7 @@ import { setMemberPermissions } from "../../firestore/Teams";
 const ROSTER_GROUPS = [
   { title: "Admins", role: "admin" },
   { title: "Coaches", role: "coach" },
+  { title: "Captains", role: "captain" },
   { title: "Team Leaders", role: "leader" },
   { title: "Players", role: "player" },
   { title: "Members", role: "member" },
@@ -38,6 +40,22 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
   const navigate = useNavigate();
   const [form, setForm] = useState(null); // null | { member?: existing } (no member = adding)
   const [actionError, setActionError] = useState("");
+
+  // Profile pictures for roster members with accounts
+  const [photos, setPhotos] = useState({});
+  const uidKey = (roster ?? []).map((r) => r.uid).filter(Boolean).sort().join(",");
+  useEffect(() => {
+    if (!uidKey) return undefined;
+    let cancelled = false;
+    getUserPhotos(uidKey.split(","))
+      .then((found) => {
+        if (!cancelled) setPhotos(found);
+      })
+      .catch((err) => console.error("Couldn't load roster photos:", err));
+    return () => {
+      cancelled = true;
+    };
+  }, [uidKey]);
 
   // Load in roster from DB 
   if (loading) return <p className="text-muted">Loading roster…</p>;
@@ -70,9 +88,13 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
       if (draft) {
         await draft.remove(r);
       } else {
-        // Remove All Priviliges then remove from roster
-        if (r.uid) await setMemberPermissions(teamId, r.uid, { admin: false, canPost: false });
+        // A team always needs an admin: stop before changing anything
+        if (r.uid && admins.length === 1 && admins[0] === r.uid) {
+          throw new Error("This is the team's only admin. Make someone else an admin first.");
+        }
+        // Remove from the roster first (needs your admin rights), then remove their privileges
         await removeRosterMember(teamId, r.id);
+        if (r.uid) await setMemberPermissions(teamId, r.uid, { admin: false, canPost: false });
         await onChange();
       }
     } catch (err) {
@@ -105,6 +127,19 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
   const canMessage = (r) =>
     !draft && r.uid && r.uid !== myUid && (isOnTeam || isContactable(r));
 
+  // Add and edit form
+  const renderForm = () => (
+    <RosterForm
+      key={form.member?.id ?? "new"}
+      initial={form.member}
+      initialAdmin={Boolean(form.member?.uid && admins.includes(form.member.uid))}
+      initialCanPost={Boolean(form.member?.uid && posters.includes(form.member.uid))}
+      existingUids={roster.filter((r) => r.uid && r.id !== form.member?.id).map((r) => r.uid)}
+      onSave={form.member ? (data) => updateMember(form.member.id, data) : addMember}
+      onCancel={() => setForm(null)}
+    />
+  );
+
   // Seperates Players from Coaches etc... in roster tab 
   const group = ({ title, role }) => {
     const rows = roster.filter((r) => r.role === role).sort(byNumberThenName);
@@ -119,7 +154,7 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
               <span className="w-8 text-center font-serif text-lg font-semibold tabular-nums text-crimson-ink">
                 {r.number ?? ""}
               </span>
-              <Avatar name={r.name} />
+              <Avatar name={r.name} url={photos[r.uid]} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">
                   {r.name}
@@ -149,6 +184,9 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
                   </>
                 )}
               </div>
+              {form?.member?.id === r.id && (
+                <div className="basis-full">{renderForm()}</div>
+              )}
             </li>
           ))}
         </ul>
@@ -172,17 +210,7 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
           )}
         </div>
       )}
-      {form && (
-        <RosterForm
-          key={form.member?.id ?? "new"}
-          initial={form.member}
-          initialAdmin={Boolean(form.member?.uid && admins.includes(form.member.uid))}
-          initialCanPost={Boolean(form.member?.uid && posters.includes(form.member.uid))}
-          existingUids={roster.filter((r) => r.uid && r.id !== form.member?.id).map((r) => r.uid)}
-          onSave={form.member ? (data) => updateMember(form.member.id, data) : addMember}
-          onCancel={() => setForm(null)}
-        />
-      )}
+      {form && !form.member && renderForm()}
       {actionError && (
         <div className="mb-4">
           <FormAlert>{actionError}</FormAlert>

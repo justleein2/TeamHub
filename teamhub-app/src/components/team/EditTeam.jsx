@@ -190,9 +190,9 @@ export default function EditTeam({ team, canEdit, onSave, onDeleteTeam, me, rost
               label="Description"
               value={form.description}
               onChange={(e) => patch({ description: e.target.value })}
-              maxLength={250}
+              maxLength={2000}
               rows={3}
-              hint={`${form.description.length}/250`}
+              hint={`${form.description.length}/2,000`}
             />
           </div>
           <ActivityPicker

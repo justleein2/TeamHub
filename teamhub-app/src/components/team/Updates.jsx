@@ -4,6 +4,7 @@ import { FormAlert, TextAreaField, TextField } from "../ui/Field";
 import Icon from "../ui/Icon";
 import { EmptyState } from "../ui/misc";
 import { cx } from "../../lib/format";
+import { toDirectImageUrl } from "../../lib/images";
 
 export default function Updates({
   posts,
@@ -124,12 +125,7 @@ function Composer({ onPost }) {
       setOpen(false);
     } catch (err) {
       console.error(err);
-
-      setError(
-        err.message === "NOT_AUTHORIZED_TO_POST"
-          ? "You don't have permission to publish posts for this team."
-          : "Couldn't create the post. Please try again."
-      );
+      setError(postErrorMessage(err, "Couldn't create the post. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -174,18 +170,16 @@ function Composer({ onPost }) {
         maxLength={2000}
         rows={4}
       />
-
+      <p className="-mt-3 text-right text-xs text-muted">
+        {description.length}/2,000
+      </p>
       <TextField
         label="Image URL (optional)"
         value={imageUrl}
         onChange={(e) => setImageUrl(e.target.value)}
         placeholder="https://example.com/image.jpg"
       />
-
-      <p className="-mt-3 text-right text-xs text-muted">
-        {description.length}/2,000
-      </p>
-
+      <PostImage url={imageUrl} alt="Preview" preview />
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
@@ -217,6 +211,50 @@ function Composer({ onPost }) {
       </div>
     </form>
   );
+}
+
+// Post image
+function PostImage({ url, alt, preview = false }) {
+  const [failedUrl, setFailedUrl] = useState("");
+
+  let src = "";
+  let problem = "";
+  try {
+    src = toDirectImageUrl(url);
+  } catch (err) {
+    problem = err.message; 
+  }
+  if (!problem && src && failedUrl === src) {
+    problem = "That link didn't load as an image. Make sure it points straight to a picture.";
+  }
+
+  if (problem) return preview ? <p className="-mt-2 text-xs text-danger">{problem}</p> : null;
+  if (!/^https?:\/\//.test(src)) return null; 
+
+  return (
+    <div className={cx("min-w-0 max-w-full overflow-hidden", !preview && "mb-3")}>
+      <img
+        src={src}
+        alt={alt}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailedUrl(src)}
+        className={cx(
+          "block h-auto w-full max-w-full rounded-lg object-contain",
+          preview ? "max-h-48" : "max-h-[420px]",
+        )}
+      />
+    </div>
+  );
+}
+
+// Readable errors from createPost and editPost
+function postErrorMessage(err, fallback) {
+  if (err.message === "NOT_AUTHORIZED_TO_POST") return "You don't have permission to publish posts for this team.";
+  if (err.message === "NOT_POST_AUTHOR") return "You can only edit your own posts.";
+  if (err.message === "POST_IMAGE_URL_INVALID") return "Image links must start with https://";
+  if (err.message && !/^[A-Z_]+$/.test(err.message)) return err.message; // e.g. the Imgur album message
+  return fallback;
 }
 
 export function PostCard({
@@ -300,12 +338,7 @@ export function PostCard({
       setEditing(false);
     } catch (err) {
       console.error(err);
-
-      setEditError(
-        err.message === "NOT_POST_AUTHOR"
-          ? "You can only edit your own posts."
-          : "Couldn't save the changes. Please try again."
-      );
+      setEditError(postErrorMessage(err, "Couldn't save the changes. Please try again."));
     } finally {
       setSaving(false);
     }
@@ -378,6 +411,8 @@ export function PostCard({
                 onChange={(e) => setImageUrl(e.target.value)}
                 placeholder="https://example.com/image.jpg"
               />
+
+              <PostImage url={imageUrl} alt="Preview" preview />
 
               {editError && (
                 <FormAlert>{editError}</FormAlert>
@@ -475,19 +510,8 @@ export function PostCard({
         )}
       </div>
 
-
       {!editing && item.imageUrl && (
-        <div className="mb-3 min-w-0 max-w-full overflow-hidden">
-          <img
-            src={item.imageUrl}
-            alt={item.title || "Team post image"}
-            loading="lazy"
-            className="block h-auto max-h-[420px] w-full max-w-full rounded-lg bg-surface-sunk object-contain"
-            onError={(e) => {
-              e.currentTarget.style.display = "none";
-            }}
-          />
-        </div>
+        <PostImage url={item.imageUrl} alt={item.title || "Team post image"} />
       )}
 
       {!editing && (
@@ -542,3 +566,5 @@ export function PostCard({
     </article>
   );
 }
+
+

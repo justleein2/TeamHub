@@ -4,10 +4,11 @@ import Button from "../ui/Button";
 import Icon from "../ui/Icon";
 import { Avatar } from "../ui/misc";
 import { cx } from "../../lib/format";
-import { titleFor } from "./conversationTitle";
+import { TeamCrest } from "../team/TeamBits";
+import { dmPartner, titleFor } from "./conversationTitle";
 
 // Open Convesation selected in messages or team page 
-export default function Thread({ conversation, messages, onSend, uid, showBack = true }) {
+export default function Thread({ conversation, messages, onSend, uid, showBack = true, photos = {} }) {
   const [draft, setDraft] = useState("");
   const endRef = useRef(null);
 
@@ -40,7 +41,11 @@ export default function Thread({ conversation, messages, onSend, uid, showBack =
             <Icon name="chevronLeft" />
           </Link>
         )}
-        <Avatar name={title} size={36} />
+        {conversation.type === "team" ? (
+          <TeamCrest name={conversation.teamName ?? title} url={conversation.photoUrl} size={36} />
+        ) : (
+          <Avatar name={title} url={photos[dmPartner(conversation, uid)]} size={36} />
+        )}
         <p className="truncate font-semibold">{title}</p>
       </header>
 

@@ -8,6 +8,7 @@ import {
   setPostPinned,
   togglePostLike,
 } from "../../firestore/Posts";
+import { toDirectImageUrl } from "../../lib/images";
 
 // Pinned first, then newest
 const byPinnedThenNewest = (a, b) =>
@@ -98,7 +99,7 @@ export default function TeamPosts({ teamId, canPublish, canManageAllPosts, curre
                 ...post,
                 title: title.trim(),
                 description: description.trim(),
-                imageUrl: imageUrl?.trim() || null,
+                imageUrl: toDirectImageUrl(imageUrl) || null,
                 editedAt: new Date(),
               }
             : post,

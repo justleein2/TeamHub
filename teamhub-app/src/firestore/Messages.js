@@ -87,7 +87,7 @@ export async function syncTeamChat(team, roster, extraNames = {}) {
   const { participants, participantNames } = teamChatMembers(team.admins, roster, extraNames);
   await setDoc(
     doc(db, CONV_COLLECTION, teamChatId(team.id)),
-    { type: "team", teamId: team.id, title: team.name, participants, participantNames },
+    { type: "team", teamId: team.id, title: team.name, photoUrl: team.photoUrl ?? null, participants, participantNames },
     { merge: true } // keeps lastMessage/updatedAt and names already stored
   );
 }

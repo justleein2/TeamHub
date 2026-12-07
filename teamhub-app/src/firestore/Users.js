@@ -40,3 +40,21 @@ export async function updateProfile(username, { firstName, lastName, photoUrl, e
   await updateDoc(doc(db, USERS_COLLECTION, username), fields);
   return fields;
 }
+
+
+// Profile pictures for a list of uids
+export async function getUserPhotos(uids) {
+  const unique = [...new Set(uids.filter(Boolean))];
+  const photos = {};
+
+  for (let i = 0; i < unique.length; i += 30) {
+    const snap = await getDocs(
+      query(collection(db, USERS_COLLECTION), where("uid", "in", unique.slice(i, i + 30))),
+    );
+    snap.docs.forEach((d) => {
+      const u = d.data();
+      if (u.photoUrl) photos[u.uid] = u.photoUrl;
+    });
+  }
+  return photos;
+}

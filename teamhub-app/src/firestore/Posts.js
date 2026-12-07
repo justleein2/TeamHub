@@ -13,8 +13,10 @@ import {
   collectionGroup,
   limit,
   startAfter,
+  where,
 } from "firebase/firestore";
 import { auth, db } from "../firebase";
+import { toDirectImageUrl } from "../lib/images";
 
 const POSTS_COLLECTION = "posts";
 const MAX_PINNED = 3;
@@ -82,7 +84,7 @@ async function requireCanPost(teamId, uid) {
 function cleanPostFields({ title, description, imageUrl }) {
   const cleanTitle = title?.trim() ?? "";
   const cleanDescription = description?.trim() ?? "";
-  const cleanImageUrl = imageUrl?.trim() ?? "";
+  const cleanImageUrl = toDirectImageUrl(imageUrl);
 
   if (!cleanTitle) {
     throw new Error("POST_TITLE_REQUIRED");
@@ -171,6 +173,7 @@ export async function getRecentPosts({ after = null, pageSize = 10, teamIds = nu
   if (teamIds && teamIds.length === 0) return { posts: [], cursor: null, hasMore: false };
     const q = query(
     collectionGroup(db, POSTS_COLLECTION),
+    ...(teamIds ? [where("teamId", "in", teamIds.slice(0, 30))] : []),
     orderBy("createdAt", "desc"),
     ...(after ? [startAfter(after)] : []),
     limit(pageSize)

@@ -1,11 +1,12 @@
 import { Link } from "react-router-dom";
 import { Avatar, EmptyState } from "../ui/misc";
 import { cx, relativeTime } from "../../lib/format";
-import { titleFor } from "./conversationTitle";
+import { dmPartner, titleFor } from "./conversationTitle";
+import { TeamCrest } from "../team/TeamBits";
 
 // Displays current conversations user is in
-export default function ConversationList({ conversations, activeId, uid, emptyTitle = "No conversations yet" }) {
-  
+export default function ConversationList({ conversations, activeId, uid, emptyTitle = "No conversations yet", photos = {} }) {
+
   // If DB returns 0 conversations
   if (!conversations.length) {
     return (
@@ -32,7 +33,11 @@ export default function ConversationList({ conversations, activeId, uid, emptyTi
                 c.id === activeId ? "bg-crimson-soft" : "hover:bg-surface-sunk",
               )}
             >
-              <Avatar name={title} size={40} />
+              {c.type === "team" ? (
+                <TeamCrest name={title} url={c.photoUrl} size={40} />
+              ) : (
+                <Avatar name={title} url={photos[dmPartner(c, uid)]} size={40} />
+              )}
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-2">
                   <p className="truncate font-semibold">

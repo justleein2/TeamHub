@@ -176,7 +176,7 @@ export async function editTeam(teamId, fields) {
   if (name.length < 3 || name.length > 32) {
     throw new Error("Team name must be between 3 and 32 characters.");
   }
-  if (description.length > 250) throw new Error("Description cannot exceed 250 characters.");
+  if (description.length > 2000) throw new Error("Description cannot exceed 2000 characters.");
   if (photoUrl && !/^https?:\/\//i.test(photoUrl)) {
     throw new Error("Team picture must be a link that starts with https://");
   }

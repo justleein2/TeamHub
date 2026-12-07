@@ -123,10 +123,10 @@ export default function CreateTeam() {
           label="Description"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          maxLength={250}
+          maxLength={2000}
           rows={3}
           error={errors.description}
-          hint={`${description.length}/250`}
+          hint={`${description.length}/2,000`}
         />
 
         <ActivityPicker

@@ -52,7 +52,7 @@ export function Avatar({ name, url, size = 36, className }) {
       aria-hidden="true"
     >
       {showImage ? (
-        <img src={url} alt="" className="size-full object-cover" onError={() => setFailedUrl(url)} />
+        <img src={url} alt="" className="size-full object-cover" onError={() => setFailedUrl(url)} referrerPolicy="no-referrer"/>
       ) : (
         initials(name)
       )}

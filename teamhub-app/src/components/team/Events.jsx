@@ -22,11 +22,12 @@ const eventDayKey = (event) => {
 const rowBtn =
   "rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-muted hover:border-crimson hover:text-crimson-ink";
 
-// One event, plus Edit / Remove buttons for admins. EventItem renders an <li>, so it is wrapped in its own <ul>.
-function EventRow({ event, onEdit, onRemove }) {
+// One event, plus Edit and Remove buttons for admins
+function EventRow({ event, onEdit, onRemove, renderEdit }) {
   if (!onEdit && !onRemove) return <EventItem event={event} teamName={event.teamName} teamId={event.teamId} color={eventColor(event)} />;
+  const editForm = renderEdit?.(event);
   return (
-    <li className="flex items-start gap-2">
+    <li className="flex flex-wrap items-start gap-2">
       <ul className="min-w-0 flex-1 list-none">
         <EventItem event={event} teamName={event.teamName} teamId={event.teamId} color={eventColor(event)} />
       </ul>
@@ -42,11 +43,12 @@ function EventRow({ event, onEdit, onRemove }) {
           </button>
         )}
       </div>
+      {editForm && <div className="basis-full">{editForm}</div>}
     </li>
   );
 }
 
-export function CalendarView({ events, onEdit, onRemove, large = false }) {
+export function CalendarView({ events, onEdit, onRemove, renderEdit, large = false }) {
   const [month, setMonth] = useState(() => {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth(), 1);
@@ -186,7 +188,7 @@ export function CalendarView({ events, onEdit, onRemove, large = false }) {
           {selectedEvents.length ? (
             <ul className="flex flex-col gap-3">
               {selectedEvents.map((e) => (
-                <EventRow key={e.id ?? e.start} event={e} onEdit={onEdit} onRemove={onRemove} />
+                <EventRow key={e.id ?? e.start} event={e} onEdit={onEdit} onRemove={onRemove} renderEdit={renderEdit} />
               ))}
             </ul>
           ) : (
@@ -289,6 +291,18 @@ export default function Schedule({ teamId, canManage = false }) {
   const onRemove = canManage ? removeEvent : undefined;
   const onEdit = canManage ? (ev) => setForm({ event: ev }) : undefined;
 
+
+  // Add and edit form
+  const renderForm = () => (
+    <EventForm
+      key={form.event?.id ?? "new"}
+      initial={form.event}
+      onSave={form.event ? (data) => updateEvent(form.event.id, data) : addEvent}
+      onCancel={() => setForm(null)}
+    />
+  );
+  const renderEdit = (ev) => (form?.event && form.event.id === ev.id ? renderForm() : null);
+
   if (events === null) return <p className="text-muted">Loading schedule…</p>;
 
   const current = Date.now();
@@ -323,14 +337,7 @@ export default function Schedule({ teamId, canManage = false }) {
         )}
       </div>
 
-      {form && (
-        <EventForm
-          key={form.event?.id ?? "new"}
-          initial={form.event}
-          onSave={form.event ? (data) => updateEvent(form.event.id, data) : addEvent}
-          onCancel={() => setForm(null)}
-        />
-      )}
+      {form && !form.event && renderForm()}
       {actionError && (
         <div className="mb-4">
           <FormAlert>{actionError}</FormAlert>
@@ -340,14 +347,14 @@ export default function Schedule({ teamId, canManage = false }) {
       {events.length === 0 ? (
         <p className="text-muted">No Planned Events</p>
       ) : view === "calendar" ? (
-        <CalendarView events={events} onEdit={onEdit} onRemove={onRemove} />
+        <CalendarView events={events} onEdit={onEdit} onRemove={onRemove} renderEdit={renderEdit} />
       ) : (
         <>
           {upcoming.length ? (
             <>
               <ul className="flex flex-col gap-3">
                 {visibleUpcoming.map((e) => (
-                  <EventRow key={e.id ?? e.start} event={e} onEdit={onEdit} onRemove={onRemove} />
+                  <EventRow key={e.id ?? e.start} event={e} onEdit={onEdit} onRemove={onRemove} renderEdit={renderEdit} />
                 ))}
               </ul>
               {remaining > 0 && (
@@ -370,7 +377,7 @@ export default function Schedule({ teamId, canManage = false }) {
               {showPast && (
                 <ul className="mt-3 flex flex-col gap-3 opacity-75">
                   {past.map((e) => (
-                    <EventRow key={e.id ?? e.start} event={e} onEdit={onEdit} onRemove={onRemove} />
+                    <EventRow key={e.id ?? e.start} event={e} onEdit={onEdit} onRemove={onRemove} renderEdit={renderEdit} />
                   ))}
                 </ul>
               )}

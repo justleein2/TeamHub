@@ -4,6 +4,8 @@ import Button from "../../components/ui/Button";
 import Icon from "../../components/ui/Icon";
 import { cx } from "../../lib/format";
 import FilterTabs from "../../components/ui/FilterTabs";
+import { getUserPhotos } from "../../firestore/Users";
+import { dmPartner } from "../../components/messages/conversationTitle";
 import Thread from "../../components/messages/Thread";
 import NewConversation from "../../components/messages/NewConversation";
 import ConversationList from "../../components/messages/ConversationList";
@@ -63,6 +65,26 @@ export default function Messages() {
           draft: true,
         }
       : null);
+  
+  // Profile pictures for the other person in each DM (and a new draft DM)
+  const [photos, setPhotos] = useState({});
+  const partnerKey = [...conversations, ...(active ? [active] : [])]
+    .map((c) => dmPartner(c, uid))
+    .filter(Boolean)
+    .sort()
+    .join(",");
+  useEffect(() => {
+    if (!partnerKey) return undefined;
+    let cancelled = false;
+    getUserPhotos([...new Set(partnerKey.split(","))])
+      .then((found) => {
+        if (!cancelled) setPhotos(found);
+      })
+      .catch((err) => console.error("Couldn't load message photos:", err));
+    return () => {
+      cancelled = true;
+    };
+  }, [partnerKey]);
 
   // Delete my expired conversations when the page opens
   useEffect(() => {
@@ -127,6 +149,7 @@ export default function Messages() {
             conversations={shown}
             activeId={conversationId}
             uid={uid}
+            photos={photos}
             emptyTitle={
               filter === "direct" ? "No direct messages yet"
               : filter === "team" ? "No team chats yet"
@@ -144,6 +167,7 @@ export default function Messages() {
                   conversation={active}
                   messages={messages}
                   uid={uid}
+                  photos={photos}
                   onSend={(text) => handleSend(active.id, text)}
                 />
               ) : (

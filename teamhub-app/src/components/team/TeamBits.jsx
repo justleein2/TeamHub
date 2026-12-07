@@ -32,7 +32,7 @@ export function TeamCrest({ name, url, size = 44, className }) {
       aria-hidden="true"
     >
       {showImage ? (
-        <img src={url} alt="" className="size-full object-cover" onError={() => setFailedUrl(url)} />
+        <img src={url} alt="" className="size-full object-cover" onError={() => setFailedUrl(url)} referrerPolicy="no-referrer"/>
       ) : (
         teamInitials(name)
       )}

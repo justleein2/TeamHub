@@ -30,15 +30,16 @@ const EMPTY_EVENT_MESSAGES = {
   mine: "No events this week for teams you're on.",
 };
 
+const EMPTY_POST_MESSAGES = {
+  all: "Posts from teams will show up here.",
+  following: "No posts yet from teams you follow.",
+  mine: "No posts yet from teams you're on.",
+};
+
 // The last moment of this week: Sunday at 11:59:59 PM local time.
 function endOfWeek(date = new Date()) {
   const end = new Date(date);
   const daysUntilSunday = (7 - date.getDay()) % 7; // getDay(): Sunday = 0
-  const EMPTY_POST_MESSAGES = {
-    all: "Posts from teams will show up here.",
-    following: "No posts yet from teams you follow.",
-    mine: "No posts yet from teams you're on.",
-  };
   end.setDate(date.getDate() + daysUntilSunday);
   end.setHours(23, 59, 59, 999);
   return end;
@@ -136,32 +137,6 @@ export default function HomePage() {
   const [likeUpdatingId, setLikeUpdatingId] = useState(null);
   const [postFilter, setPostFilter] = useState("all");
 
-  // First page of posts
-  useEffect(() => {
-    if (!user?.uid) return undefined;
-    let cancelled = false;
-
-    getRecentPosts({ pageSize: POSTS_PAGE_SIZE })
-      .then(({ posts, cursor, hasMore }) => {
-        if (cancelled) return;
-        setPosts(posts);
-        setPostsCursor(cursor);
-        setHasMorePosts(hasMore);
-        setPostsError("");
-      })
-      .catch((err) => {
-        console.error("Couldn't load posts on home page:", err);
-        if (!cancelled) setPostsError("Couldn't load posts.");
-      })
-      .finally(() => {
-        if (!cancelled) setPostsLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.uid]);
-
   // "View more" next page, added under the ones already shown
   const loadMorePosts = async () => {
     setLoadingMore(true);
@@ -222,13 +197,14 @@ export default function HomePage() {
       : postFilter === "mine"
         ? eventsResult.teams.filter((t) => isTeamMember(t, user?.uid)).map((t) => t.id)
         : null;
-  const postTeamKey = postTeamIds ? postTeamIds.join(",") : "all";
+  const postTeamKey = `${postFilter}|${postTeamIds ? postTeamIds.join(",") : ""}`;
 
   // First page of posts, reloaded whenever the filter changes
   useEffect(() => {
     if (!user?.uid || eventsLoading) return undefined;
     let cancelled = false;
-    const teamIds = postTeamKey === "all" ? null : postTeamKey.split(",").filter(Boolean);
+    const [filterPart, idPart] = postTeamKey.split("|");
+    const teamIds = filterPart === "all" ? null : idPart.split(",").filter(Boolean);
 
     getRecentPosts({ pageSize: POSTS_PAGE_SIZE, teamIds })
       .then(({ posts, cursor, hasMore }) => {
@@ -273,13 +249,12 @@ export default function HomePage() {
 
         // Approved teams only; team-only posts just for people on that team
         const feedPosts = eventsLoading
-          ? posts.filter((p) => p.visibility !== "team")
-          : posts.filter((p) => {
-              const team = teamsById.get(p.teamId);
-              if (!team) return false;
-              if (post.visibility === "team" && !isTeamMember(team, user.uid)) return false;
-              return p.visibility !== "team" || isTeamMember(team, user.uid);
-            });
+        ? posts.filter((p) => p.visibility !== "team")
+        : posts.filter((p) => {
+            const team = teamsById.get(p.teamId);
+            if (!team) return false;
+            return p.visibility !== "team" || isTeamMember(team, user.uid);
+          });
   return (
     <>
       <header className="mb-8">
@@ -322,7 +297,7 @@ export default function HomePage() {
                       <TeamCrest name={teamName} url={teamsById.get(post.teamId)?.photoUrl} size={24} /> {teamName}
                     </Link>
                     <PostCard
-                      item={post}
+                      item={{ ...post, pinned: false }}
                       currentUserId={user?.uid}
                       likeUpdating={likeUpdatingId === post.id}
                       pinUpdating={false}
