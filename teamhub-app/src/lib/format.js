@@ -1,16 +1,25 @@
 // Small display helpers shared across pages.
 // Firestore Timestamps, Dates and ISO strings all become a Date (or null).
 export function toDate(value) {
-  if (!value) return null;
-  if (value instanceof Date) return value;
-  if (typeof value === "string" || typeof value === "number") {
-    const d = new Date(value);
-    return Number.isNaN(d.getTime()) ? null : d;
+  if (value === null || value === undefined) return null;
+
+  let date;
+  if (value instanceof Date) {
+    date = value;
+  } else if (typeof value === "string" || typeof value === "number") {
+    date = new Date(value);
+  } else if (typeof value === "object") {
+    try {
+      if (typeof value.toDate !== "function") return null;
+      date = value.toDate();
+    } catch {
+      return null;
+    }
+  } else {
+    return null;
   }
-  if (typeof value === "object" && "toDate" in value) {
-    return value.toDate();
-  }
-  return null;
+
+  return date instanceof Date && !Number.isNaN(date.getTime()) ? date : null;
 }
 
 // Return Users Full Name

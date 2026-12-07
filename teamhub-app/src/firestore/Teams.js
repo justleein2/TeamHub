@@ -15,17 +15,12 @@ import {
 import { auth, db } from "../firebase";
 import { CONV_COLLECTION, teamChatId } from "./Messages";
 import { cleanMember } from "./Roster";
+import { teamIdFromName } from "../lib/teamHelpers.js";
+export { normalizeName, teamIdFromName, canPostOnTeam, isTeamMember } from "../lib/teamHelpers.js";
 
 export const TEAMS_COLLECTION = "teams";
 
 export const isApproved = (team) => team?.approved !== false;
-
-export const normalizeName = (name) => (name ?? "").trim().toLowerCase();
-
-export const teamIdFromName = (name) =>
-  normalizeName(name)
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 
 export async function teamNameExists(name) {
   const id = teamIdFromName(name);
@@ -132,12 +127,6 @@ export async function setMemberPermissions(teamId, uid, { admin, canPost }) {
     });
   });
 }
-
-export const canPostOnTeam = (team, uid) =>
-  Boolean(uid && (team?.admins?.includes(uid) || team?.posters?.includes(uid)));
-
-export const isTeamMember = (team, uid) =>
-  Boolean(uid && (team?.admins?.includes(uid) || team?.members?.includes(uid)));
 
 const isSiteAdminRole = (role) => role === "admin" || role === "moderator";
 
