@@ -226,6 +226,7 @@ export async function createPost(teamId, fields) {
     createdAt: serverTimestamp(),
     editedAt: null,
     pinned: false,
+    visibility: fields.visibility === "team" ? "team" : "public",
   });
 
   return newPostRef.id;

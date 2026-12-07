@@ -4,7 +4,7 @@ import { TeamRow } from "../../../components/team/TeamBits";
 import Icon from "../../../components/ui/Icon";
 import { EmptyState, PageHeader, Spinner } from "../../../components/ui/misc";
 import { useAuth } from "../../../context/AuthContext";
-import { getFollowedTeamIds, getMyPendingTeams, getTeams } from "../../../firestore/Teams";
+import { getFollowedTeamIds, getMyPendingTeams, getTeams, isTeamMember } from "../../../firestore/Teams";
 import { activityName } from "../../../lib/activities";
 import { cx } from "../../../lib/format";
 import FilterTabs from "../../../components/ui/FilterTabs";
@@ -14,6 +14,7 @@ const FILTERS = [
   { id: "sport", label: "Sports" },
   { id: "club", label: "Clubs" },
   { id: "following", label: "Following" },
+  { id: "mine", label: "My teams" },
 ];
 
 export default function Teams() {
@@ -67,6 +68,7 @@ export default function Teams() {
     return teams
       .filter((team) => {
         if (filter === "following") return followed.has(team.id);
+        if (filter === "mine") return isTeamMember(team, user?.uid);
         if (filter === "sport" || filter === "club") return team.org_cat === filter;
         return true;
       })
@@ -77,7 +79,7 @@ export default function Teams() {
           activityName(team.org_cat, team.org).toLowerCase().includes(term),
       )
       .sort((a, b) => a.name.localeCompare(b.name));
-  }, [teams, search, filter, followed]);
+  }, [teams, search, filter, followed, user?.uid]);
 
   return (
     <>
@@ -142,11 +144,17 @@ export default function Teams() {
       ) : (
         <EmptyState
           icon="search"
-          title={filter === "following" ? "You're not following any teams" : "No teams match"}
-        >
-          {filter === "following"
-            ? "Open a team and choose Follow to add it here."
-            : "Try a different name or sport."}
+          title={
+            filter === "following" ? "You're not following any teams"
+            : filter === "mine" ? "You're not on any team rosters"
+            : "No teams match"
+          }
+          >
+            {filter === "following"
+              ? "Open a team and choose Follow to add it here."
+              : filter === "mine"
+                ? "Teams show up here once a coach or admin adds you to the roster."
+                : "Try a different name or sport."}
         </EmptyState>
       )}
     </>

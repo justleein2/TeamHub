@@ -299,7 +299,7 @@ export default function Schedule({ teamId, canManage = false }) {
   const remaining = upcoming.length - visibleUpcoming.length;
 
   return (
-    <div className="max-w-3xl">
+    <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-lg border border-line p-0.5" role="group" aria-label="Schedule view">
           {["list", "calendar"].map((v) => (

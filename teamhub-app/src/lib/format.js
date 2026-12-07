@@ -81,4 +81,4 @@ export function mapsUrl(location) {
 
 // Team-only events are gray, public events are crimson
 export const eventColor = (event) =>
-  event.visibility === "team" ? "#9ca3af" : "var(--crimson)";
+  event.visibility === "team" ? "var(--silver)" : "var(--crimson)";

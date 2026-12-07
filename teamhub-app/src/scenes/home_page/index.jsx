@@ -271,9 +271,15 @@ export default function HomePage() {
         })
         .slice(0, MAX_UPCOMING_EVENTS);
 
-        // Hide posts from teams that aren't approved yet 
-        const feedPosts = eventsLoading ? posts : posts.filter((p) => teamsById.has(p.teamId));
-
+        // Approved teams only; team-only posts just for people on that team
+        const feedPosts = eventsLoading
+          ? posts.filter((p) => p.visibility !== "team")
+          : posts.filter((p) => {
+              const team = teamsById.get(p.teamId);
+              if (!team) return false;
+              if (post.visibility === "team" && !isTeamMember(team, user.uid)) return false;
+              return p.visibility !== "team" || isTeamMember(team, user.uid);
+            });
   return (
     <>
       <header className="mb-8">

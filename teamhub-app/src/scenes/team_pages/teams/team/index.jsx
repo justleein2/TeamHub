@@ -4,7 +4,7 @@ import markWhite from "../../../../assets/brand/sju-mark-white.png";
 import { FormAlert } from "../../../../components/ui/Field";
 import Icon from "../../../../components/ui/Icon";
 import Schedule from "../../../../components/team/Events";
-import Updates from "../../../../components/team/Updates";
+import TeamPosts from "../../../../components/team/TeamPosts";
 import Roster from "../../../../components/team/Roster";
 import TeamChat from "../../../../components/team/TeamChat";
 import { TeamCrest } from "../../../../components/team/TeamBits";
@@ -20,14 +20,6 @@ import {
 } from "../../../../firestore/Teams";
 import { syncTeamChat } from "../../../../firestore/Messages";
 import { getRoster } from "../../../../firestore/Roster";
-import {
-  createPost, 
-  deletePost, 
-  editPost, 
-  getPosts, 
-  setPostPinned, 
-  togglePostLike,
-} from "../../../../firestore/Posts";
 import NotFound from "../../../not_found";
 
 const TABS = [
@@ -53,16 +45,8 @@ export default function TeamPage() {
     error: "",
   });
   const [rosterResult, setRosterResult] = useState({ teamId: null, roster: [], error: "" });
-  const [postResult, setpostResult] = useState({
-    teamId: null,
-    posts: [],
-    error: "",
-  });
   const [tab, setTab] = useState("updates");
   const [followBusy, setFollowBusy] = useState(false);
-  const [pinUpdatingId, setPinUpdatingId] = useState(null);
-  const [likeUpdatingId, setLikeUpdatingId] = useState(null);
-  const [postActionId, setPostActionId] = useState(null);
   
   const team = teamResult.teamId === teamId ? teamResult.team : null;
   const loading = authLoading || teamResult.teamId !== teamId;
@@ -74,9 +58,6 @@ export default function TeamPage() {
   const rosterLoading = rosterResult.teamId !== teamId;
   const roster = rosterResult.teamId === teamId ? rosterResult.roster : EMPTY_ROSTER;
   const rosterError = rosterResult.teamId === teamId ? rosterResult.error : "";
-  const postsLoading = postResult.teamId !== teamId;
-  const posts = postResult.teamId === teamId ? postResult.posts : [];
-  const postsError = postResult.teamId === teamId ? postResult.error : "";
   const justSubmitted = Boolean(location.state?.justSubmitted);
 
 
@@ -142,28 +123,6 @@ export default function TeamPage() {
     };
   }, [teamId, navigate, user?.uid]);
 
-  useEffect(() => {
-    let cancelled = false;
-    getPosts(teamId)
-      .then((list) => {
-        if (!cancelled) setpostResult({ teamId, posts: list, error: "" });
-      })
-      .catch((err) => {
-        console.error("Couldn't load team posts:", err);
-        if (!cancelled) {
-          setpostResult({
-            teamId,
-            posts: [],
-            error: "Couldn't load posts. Please try again.",
-          });
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [teamId]);
-
   const toggleFollow = async () => {
     if (!user?.uid || followBusy || followLoading) return;
 
@@ -188,130 +147,12 @@ export default function TeamPage() {
     }
   };
 
-    // Update the loaded posts (ignored if the user has moved to another team).
-  const updatePosts = (updater, message = "") => {
-    setpostResult((current) => {
-      if (current.teamId !== teamId) return current;
-      return {
-        ...current,
-        posts: updater(current.posts),
-        error: message,
-      };
-    });
-  };
-
-  const refreshPosts = async () => {
-    const updated = await getPosts(teamId);
-    setpostResult({ teamId, posts: updated, error: "" });
-  };
-
-  // Create a post.
-  const handlePost = async ({ title, description, imageUrl }) => {
-    await createPost(teamId, { title, description, imageUrl });
-    await refreshPosts();
-  };
-
-  // Pin or unpin a post.
-  const handleTogglePin = async (postId, pinned) => {
-    if (pinUpdatingId !== null) return;
-
-    setPinUpdatingId(postId);
-    updatePosts((items) => items, "");
-    try {
-      await setPostPinned(teamId, postId, pinned);
-      updatePosts((items) =>
-        items
-          .map((post) => (post.id === postId ? { ...post, pinned } : post))
-          .sort(
-            (a, b) =>
-              Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
-              new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime(),
-          ),
-      );
-    } catch (err) {
-      console.error("Couldn't update post pin:", err);
-      updatePosts(
-        (items) => items,
-        err.message === "PIN_LIMIT_REACHED"
-          ? "A team can only have three pinned posts. Unpin another post first."
-          : err.message === "NOT_AUTHORIZED_TO_PIN"
-            ? "You don't have permission to pin posts."
-            : "Couldn't update the post's pin. Please try again.",
-      );
-    } finally {
-      setPinUpdatingId(null);
-    }
-  };
-
-  // Edit a post.
-  const handleEditPost = async (postId, { title, description, imageUrl }) => {
-    if (postActionId !== null) {
-      throw new Error("Another post action is in progress.");
-    }
-
-    setPostActionId(postId);
-    try {
-      await editPost(teamId, postId, { title, description, imageUrl });
-      updatePosts((items) =>
-        items.map((post) =>
-          post.id === postId
-            ? {
-                ...post,
-                title: title.trim(),
-                description: description.trim(),
-                imageUrl: imageUrl?.trim() || null,
-                editedAt: new Date(),
-              }
-            : post,
-        ),
-      );
-    } catch (err) {
-      console.error("Couldn't edit post:", err);
-      throw err; // PostCard shows the error inside its edit form
-    } finally {
-      setPostActionId(null);
-    }
-  };
-
-  // Delete a post.
-  const handleDeletePost = async (postId) => {
-    if (postActionId !== null) return;
-
-    setPostActionId(postId);
-    updatePosts((items) => items, "");
-    try {
-      await deletePost(teamId, postId);
-      updatePosts((items) => items.filter((post) => post.id !== postId));
-    } catch (err) {
-      console.error("Couldn't delete post:", err);
-      updatePosts((items) => items, "Couldn't delete the post. Please try again.");
-    } finally {
-      setPostActionId(null);
-    }
-  };
-
-  // Like or unlike a post.
-  const handleToggleLike = async (postId) => {
-    if (likeUpdatingId !== null) return;
-
-    setLikeUpdatingId(postId);
-    updatePosts((items) => items, "");
-    try {
-      await togglePostLike(teamId, postId);
-      await refreshPosts();
-    } catch (err) {
-      console.error("Couldn't update like:", err);
-      updatePosts((items) => items, "Couldn't update the like. Please try again.");
-    } finally {
-      setLikeUpdatingId(null);
-    }
-  };
-
   const myUid = user?.uid;
   const iAmAdmin = Boolean(myUid && team?.admins?.includes(myUid));
   const isCoach = Boolean(
     myUid && roster.some((member) => member.uid === myUid && member.role === "coach"),
   );
+
   // Team admins, coaches and site admins/moderators can manage the team.
   const canManageTeam = Boolean(isSiteAdmin || iAmAdmin || isCoach);
 
@@ -416,7 +257,7 @@ export default function TeamPage() {
       <div
         role="tablist"
         aria-label="Team sections"
-        className="mt-6 flex gap-1 overflow-x-auto border-b border-line"
+        className="mt-6 flex gap-1 border-b border-line"
       >
         {visibleTabs.map((item) => (
           <button
@@ -427,7 +268,7 @@ export default function TeamPage() {
             aria-controls={`panel-${item.id}`}
             onClick={() => setTab(item.id)}
             className={cx(
-              "-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-[15px] font-medium",
+              "-mb-px flex-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-sm font-medium sm:flex-none sm:px-4 sm:text-[15px]",
               tab === item.id
                 ? "border-crimson text-ink"
                 : "border-transparent text-muted hover:text-ink",
@@ -442,25 +283,16 @@ export default function TeamPage() {
         role="tabpanel"
         id={`panel-${tab}`}
         aria-labelledby={`tab-${tab}`}
-        className="pt-6"
+        className="mx-auto max-w-5xl pt-6"
       >
         {tab === "updates" && (
-          <Updates
-            posts={posts}
-            postsLoading={postsLoading}
-            postsError={postsError}
-            likeUpdatingId={likeUpdatingId}
-            pinUpdatingId={pinUpdatingId}
-            postActionId={postActionId}
-            canPublish={canPublish}
-            canManageAllPosts={canManageAllPosts}
-            currentUserId={user?.uid}
-            onPost={handlePost}
-            onEditPost={handleEditPost}
-            onDeletePost={handleDeletePost}
-            onToggleLike={handleToggleLike}
-            onTogglePin={handleTogglePin}
-          />
+        <TeamPosts
+          teamId={teamId}
+          canPublish={canPublish}
+          canManageAllPosts={canManageAllPosts}
+          currentUserId={user?.uid}
+          isMember={isMember}
+        />
         )}
         {tab === "schedule" && <Schedule teamId={teamId} canManage={canManageTeam} />}
         {tab === "roster" && (
@@ -486,7 +318,7 @@ export default function TeamPage() {
           />
         )}
         {tab === "about" && (
-          <div className="max-w-prose">
+          <div>
             <h2 className="mb-2 text-xl font-semibold">About the team</h2>
             <p className="whitespace-pre-line text-ink/90">
               {team.description || "This team hasn't added a description yet."}

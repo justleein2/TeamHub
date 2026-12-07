@@ -22,7 +22,7 @@ export default function Updates({
   onDeletePost,
 }) {
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       {postsError && (
         <FormAlert>{postsError}</FormAlert>
       )}
@@ -91,12 +91,14 @@ function Composer({ onPost }) {
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [teamOnly, setTeamOnly] = useState(false);
 
   const reset = () => {
     setTitle("");
     setImageUrl("");
     setDescription("");
     setError("");
+    setTeamOnly(false);
   };
 
   const submit = async (e) => {
@@ -116,7 +118,7 @@ function Composer({ onPost }) {
     setBusy(true);
 
     try {
-      await onPost({ title, description, imageUrl });
+      await onPost({ title, description, imageUrl, visibility: teamOnly ? "team" : "public" });
 
       reset();
       setOpen(false);
@@ -183,6 +185,16 @@ function Composer({ onPost }) {
       <p className="-mt-3 text-right text-xs text-muted">
         {description.length}/2,000
       </p>
+
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={teamOnly}
+          onChange={(e) => setTeamOnly(e.target.checked)}
+          className="size-4 accent-[var(--crimson)]"
+        />
+        Team only
+      </label>
 
       {error && <FormAlert>{error}</FormAlert>}
 
@@ -315,9 +327,12 @@ export function PostCard({
         "min-w-0 overflow-hidden rounded-xl border bg-surface p-5",
         item.pinned
           ? "border-gold/60 shadow-[inset_4px_0_0_var(--gold)]"
-          : "border-line"
+          : item.visibility === "team"
+            ? "border-silver/60 shadow-[inset_4px_0_0_var(--silver)]"
+            : "border-line"
       )}
     >
+
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           {item.pinned && !canPin && (
@@ -384,31 +399,16 @@ export function PostCard({
               </div>
             </form>
           ) : (
-            <>
-              <h3 className="font-sans text-[17px] font-semibold">
-                {item.title || "Untitled post"}
-              </h3>
-
-              <p className="mt-2 whitespace-pre-line text-[15px] text-ink/90">
-                {item.description || item.caption}
-              </p>
-            </>
+            <h3 className="font-sans text-[17px] font-semibold">
+              {item.title || "Untitled post"}
+              {item.visibility === "team" && (
+                <span className="ml-2 rounded-full border border-line px-2 py-0.5 align-middle text-xs font-medium text-muted">
+                  Team only
+                </span>
+              )}
+            </h3>
           )}
         </div>
-
-        {!editing && item.imageUrl && (
-          <div className="mt-4 min-w-0 max-w-full overflow-hidden">
-            <img
-              src={item.imageUrl}
-              alt={item.title || "Team post image"}
-              loading="lazy"
-              className="block h-auto max-h-[420px] w-full max-w-full rounded-lg bg-surface-sunk object-contain"
-              onError={(e) => {
-                e.currentTarget.style.display = "none";
-              }}
-            />
-          </div>
-        )}
 
         {!editing && (
           <div className="flex shrink-0 flex-wrap justify-end gap-1">
@@ -474,6 +474,27 @@ export function PostCard({
           </div>
         )}
       </div>
+
+
+      {!editing && item.imageUrl && (
+        <div className="mb-3 min-w-0 max-w-full overflow-hidden">
+          <img
+            src={item.imageUrl}
+            alt={item.title || "Team post image"}
+            loading="lazy"
+            className="block h-auto max-h-[420px] w-full max-w-full rounded-lg bg-surface-sunk object-contain"
+            onError={(e) => {
+              e.currentTarget.style.display = "none";
+            }}
+          />
+        </div>
+      )}
+
+      {!editing && (
+        <p className="whitespace-pre-line text-[15px] text-ink/90">
+          {item.description || item.caption}
+        </p>
+      )}
 
       {!editing && (
         <div className="mt-4 flex items-center justify-between border-t border-line pt-3">

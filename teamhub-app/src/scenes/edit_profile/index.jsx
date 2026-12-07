@@ -5,7 +5,7 @@ import { Spinner } from "../../components/ui/misc";
 import EditProfile from "../../components/edit/EditProfile";
 import { updateProfile } from "../../firestore/Users";
 
-// Edit Profile page: feeds the signed-in user's profile into the EditProfile form.
+// Edit Profile page
 export default function EditProfilePage() {
   const { profile, user, patchProfile } = useAuth();
   if (!profile) return <Spinner />;
@@ -23,9 +23,6 @@ export default function EditProfilePage() {
       key={profile.username} // re-initialize the form if the profile changes
       profile={initial}
       onSave={async (next) => {
-        if (next.username !== profile.username) {
-          throw new Error("Changing your username isn't available yet.");
-        }
         const saved = await updateProfile(profile.username, { ...next, email: initial.email });
         patchProfile(saved);
       }}

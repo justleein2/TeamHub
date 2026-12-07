@@ -1,13 +1,3 @@
-// Edit Profile form (frontend only).
-// Data comes in through props; saving and deleting call the functions you pass in.
-//
-// Props:
-//   profile              { photoUrl, username, firstName, lastName, email }   photoUrl "" = no picture
-//   adminTeams           optional [{ id, name, photoUrl }]: teams this user is an admin of
-//   onSave(profile)      async; save the changes. Page goes to "/" when it resolves.
-//   onDeleteAccount()    async; delete the account. Page goes to "/Login" when it resolves.
-//   isUsernameAvailable  optional async (username) => boolean
-// Throw an Error from onSave / onDeleteAccount and its message is shown on the page.
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Button from "../ui/Button";
@@ -16,9 +6,7 @@ import { FormAlert, TextField } from "../ui/Field";
 import Icon from "../ui/Icon";
 import ImagePicker, { PictureFrame } from "../ui/ImagePicker";
 
-const USERNAME_RE = /^[a-z0-9._-]{3,20}$/;
-
-export default function EditProfile({ profile, adminTeams = [], onSave, onDeleteAccount, isUsernameAvailable }) {
+export default function EditProfile({ profile, adminTeams = [], onSave, onDeleteAccount }) {
   const navigate = useNavigate();
   const [form, setForm] = useState(profile);
   const [errors, setErrors] = useState({});
@@ -36,10 +24,8 @@ export default function EditProfile({ profile, adminTeams = [], onSave, onDelete
 
   const handleSave = async (e) => {
     e.preventDefault();
-    const username = form.username.trim().toLowerCase();
+    const username = profile.username;
     const next = {};
-    if (!username) next.username = "Username is required.";
-    else if (!USERNAME_RE.test(username)) next.username = "Use 3–20 lowercase letters, numbers, dots, dashes or underscores.";
     if (!form.firstName.trim()) next.firstName = "First name is required.";
     if (!form.lastName.trim()) next.lastName = "Last name is required.";
     setErrors(next);
@@ -47,10 +33,6 @@ export default function EditProfile({ profile, adminTeams = [], onSave, onDelete
 
     setSaving(true);
     try {
-      if (isUsernameAvailable && username !== profile.username && !(await isUsernameAvailable(username))) {
-        setErrors({ username: "That username is taken. Try another." });
-        return;
-      }
       await onSave({ ...form, username, firstName: form.firstName.trim(), lastName: form.lastName.trim() });
       navigate("/");
     } catch (err) {
@@ -95,20 +77,13 @@ export default function EditProfile({ profile, adminTeams = [], onSave, onDelete
               wrapperClassName="sm:col-span-2"
               label="Username"
               value={form.username}
-              onChange={(e) => setField("username", e.target.value)}
-              error={errors.username}
-              hint="Shown to teammates in messages."
+              readOnly
+              hint="Usernames can't be changed."
               autoComplete="username"
             />
             <TextField label="First name" value={form.firstName} onChange={(e) => setField("firstName", e.target.value)} error={errors.firstName} autoComplete="given-name" />
             <TextField label="Last name" value={form.lastName} onChange={(e) => setField("lastName", e.target.value)} error={errors.lastName} autoComplete="family-name" />
           </div>
-        </div>
-
-        <div className="mt-8 border-t border-line pt-6">
-          <p className="text-sm text-muted">SJU email</p>
-          <p className="font-medium">{form.email}</p>
-          <p className="mt-1 text-[13px] text-muted">Your email can't be changed here.</p>
         </div>
       </section>
 

@@ -157,7 +157,7 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
   };
 
   return (
-    <div className="max-w-3xl">
+    <div>
       {/* If user has admin privilages */}
       {(title || (canManage && !form)) && (
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
