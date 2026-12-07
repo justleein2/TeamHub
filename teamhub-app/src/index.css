@@ -54,6 +54,10 @@
   /* Seal gold: used only for pinned / highlighted things (not part of the Radix file) */
   --gold: #b9862a;
   --gold-soft: #f7eedb;
+  
+  /* Silver: team-only posts, same gray as team-only events in the calendar */
+  --silver: #9ca3af;
+  --silver-soft: #f3f4f6;
 
   /* Neutrals: a cool "ice" page, white cards */
   --page: #f3f5f7;
@@ -80,6 +84,8 @@
     --crimson-soft: #3a1219;
     --crimson-ink: #f08a9b; /* lighter crimson so text stays readable on dark backgrounds */
     --date-bg: #9e1b32; /* solid SJU crimson date boxes, not maroon */
+    --silver: #9ca3af;
+    --silver-soft: #2a2d33;
     --date-ink: #ffffff;
 
     --gold: #e0b354;
@@ -105,6 +111,8 @@
   --crimson-strong: #b8243f;
   --crimson-deep: #9e1b32;
   --crimson-soft: #3a1219;
+  --silver: #9ca3af;
+  --silver-soft: #2a2d33;
   --crimson-ink: #f08a9b; /* lighter crimson so text stays readable on dark backgrounds */
   --date-bg: #9e1b32; /* solid SJU crimson date boxes, not maroon */
   --date-ink: #ffffff;

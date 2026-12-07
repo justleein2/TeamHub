@@ -1,4 +1,4 @@
-import { collection, getDocs, limit, query, where, writeBatch } from "firebase/firestore";
+import { collection, doc, getDocs, limit, query, updateDoc, where, writeBatch } from "firebase/firestore";
 import { db } from "../firebase";
 import { buildSearchTokens, MAX_PREFIX } from "../lib/search";
 
@@ -23,17 +23,20 @@ export async function searchUsers(term, { max = 8 } = {}) {
     .slice(0, max);
 }
 
-// One-time: add searchTokens to users created before this feature.
-export async function backfillSearchTokens() {
-  const snap = await getDocs(collection(db, USERS_COLLECTION));
-  const batch = writeBatch(db);
-  snap.docs.forEach((d) => {
-    const u = d.data();
-    batch.update(d.ref, {
-      username: d.id,
-      searchTokens: buildSearchTokens(u.firstName, u.lastName, d.id, u.email?.split("@")[0]),
-    });
-  });
-  await batch.commit();
-  return snap.size;
+// Update user profile 
+export async function updateProfile(username, { firstName, lastName, photoUrl, email }) {
+  const cleanPhoto = (photoUrl ?? "").trim();
+  if (cleanPhoto && !/^https?:\/\//i.test(cleanPhoto)) {
+    throw new Error("Profile picture must be a link that starts with https://");
+  }
+
+  const fields = {
+    firstName: firstName.trim(),
+    lastName: lastName.trim(),
+    photoUrl: cleanPhoto || null,
+    // Keep people search working when names change (same as sign-up)
+    searchTokens: buildSearchTokens(firstName, lastName, username, (email ?? "").split("@")[0]),
+  };
+  await updateDoc(doc(db, USERS_COLLECTION, username), fields);
+  return fields;
 }

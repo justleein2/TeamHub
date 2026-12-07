@@ -23,7 +23,7 @@ export default function TeamChat({ teamId, teamName, me }) {
   };
 
   return (
-    <div className="flex h-[70dvh] max-w-3xl flex-col overflow-hidden rounded-xl border border-line bg-surface">
+<div className="flex h-[70dvh] flex-col overflow-hidden rounded-xl border border-line bg-surface">
       {error && <FormAlert>{error}</FormAlert>}
       <Thread
         conversation={{ id, title: `${teamName} chat`, participants: [], participantNames: {} }}

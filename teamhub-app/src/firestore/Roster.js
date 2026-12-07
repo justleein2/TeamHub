@@ -49,6 +49,10 @@ const teamRef = (teamId) => doc(db, TEAMS_COLLECTION, teamId);
 const addToMembers = (teamId, uid) => uid && updateDoc(teamRef(teamId), { members: arrayUnion(uid) });
 const removeFromMembers = (teamId, uid) => uid && updateDoc(teamRef(teamId), { members: arrayRemove(uid) });
 
+// Keep teams/{teamId}.coaches (uids of linked coaches) in sync too; team permissions read it.
+const addToCoaches = (teamId, uid) => uid && updateDoc(teamRef(teamId), { coaches: arrayUnion(uid) });
+const removeFromCoaches = (teamId, uid) => uid && updateDoc(teamRef(teamId), { coaches: arrayRemove(uid) });
+
 const requireUser = () => {
   if (!auth.currentUser) throw new Error("You must be logged in to edit the roster.");
 };
@@ -139,6 +143,7 @@ export async function addRosterMember(teamId, input) {
   });
 
   await addToMembers(teamId, uid);
+  if (member.role === "coach") await addToCoaches(teamId, uid);
   return ref.id;
 }
 
@@ -154,7 +159,11 @@ export async function updateRosterMember(teamId, memberId, input) {
 
   await assertNotOnRoster(teamId, { ...link, email: member.email }, memberId);
 
-  const oldUid = (await getDoc(memberRef(teamId, memberId))).data()?.uid ?? null;
+  const oldSnap = await getDoc(memberRef(teamId, memberId));
+  if (!oldSnap.exists()) throw new Error("Roster entry not found.");
+  const oldMember = oldSnap.data();
+  const oldUid = oldMember.uid ?? null;
+  const newUid = link.uid !== undefined ? link.uid : oldUid;
 
   await updateDoc(memberRef(teamId, memberId), {
     ...member,
@@ -162,17 +171,24 @@ export async function updateRosterMember(teamId, memberId, input) {
     editedAt: serverTimestamp(),
   });
 
-  if (link.uid !== undefined && link.uid !== oldUid) {
+  if (newUid !== oldUid) {
     await removeFromMembers(teamId, oldUid);
-    await addToMembers(teamId, link.uid);
+    await addToMembers(teamId, newUid);
   }
+
+  const wasCoach = oldMember.role === "coach";
+  const isCoach = member.role === "coach";
+  if (wasCoach && (!isCoach || newUid !== oldUid)) await removeFromCoaches(teamId, oldUid);
+  if (isCoach && (!wasCoach || newUid !== oldUid)) await addToCoaches(teamId, newUid);
 }
 
 
 // Remove from roster.
 export async function removeRosterMember(teamId, memberId) {
   requireUser();
-  const uid = (await getDoc(memberRef(teamId, memberId))).data()?.uid;
+  const member = (await getDoc(memberRef(teamId, memberId))).data();
+  const uid = member?.uid ?? null;
   await deleteDoc(memberRef(teamId, memberId));
   await removeFromMembers(teamId, uid);
+  if (member?.role === "coach") await removeFromCoaches(teamId, uid);
 }

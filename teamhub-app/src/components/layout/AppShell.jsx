@@ -42,7 +42,7 @@ export function RequireAuth() {
 
 export default function AppShell() {
   const navigate = useNavigate();
-  const { displayName, signOut } = useAuth();
+  const { displayName, signOut, profile } = useAuth();
   const [signOutError, setSignOutError] = useState("");
   const { pathname } = useLocation();
   const wide = pathname.toLowerCase().startsWith("/schedule");
@@ -64,7 +64,9 @@ export default function AppShell() {
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-dvh flex-col bg-crimson-deep text-white lg:flex">
         <div className="px-6 pb-8 pt-7">
+         <Link to="/" className="inline-block rounded-lg hover:opacity-90" aria-label="TeamHub home">
           <Wordmark tone="white" />
+        </Link>
         </div>
         <nav aria-label="Main" className="flex flex-col gap-1 px-3">
           {NAV.map((item) => (
@@ -100,7 +102,7 @@ export default function AppShell() {
               className="-m-1.5 flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1.5 transition-colors hover:bg-white/10"
               title="View your profile"
             >
-              <Avatar name={displayName || "?"} size={38} />
+              <Avatar name={displayName || "?"} url={profile?.photoUrl} size={38} />
               <p className="min-w-0 flex-1 truncate text-sm font-semibold">{displayName}</p>
             </Link>
             <button
@@ -117,10 +119,10 @@ export default function AppShell() {
 
       {/* Mobile top bar */}
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-white/10 bg-crimson-deep px-4 text-white lg:hidden">
-        <span className="flex items-center gap-2.5">
+        <Link to="/" className="flex items-center gap-2.5 rounded-lg hover:opacity-90" aria-label="TeamHub home">
           <SjuMark tone="white" className="w-6" />
           <span className="font-serif text-lg font-semibold">TeamHub</span>
-        </span>
+        </Link>
         <span className="flex items-center gap-1">
           <ThemeToggle compact />
           <button

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Icon from "../ui/Icon";
 import { FormAlert, TextAreaField, TextField } from "../ui/Field";
+import EventFields, { emptyEvent, toDbEvent, toFormEvent, validateEvent } from "./EventFields";
 import { EventItem } from "./TeamBits";
 import { cx, eventColor } from "../../lib/format";
 import { db } from "../../firebase";
@@ -17,18 +18,6 @@ const eventDayKey = (event) => {
     ? `${start.getUTCFullYear()}-${start.getUTCMonth()}-${start.getUTCDate()}`
     : dayKey(start);
 };
-
-const pad = (n) => String(n).padStart(2, "0");
-
-// ISO string -> value for <input type="date"> or <input type="datetime-local"> (local time)
-function toInputValue(iso, allDay) {
-  const d = new Date(iso);
-  if (allDay) {
-    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-  }
-  const date = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  return `${date}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 const rowBtn =
   "rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-muted hover:border-crimson hover:text-crimson-ink";
@@ -209,52 +198,25 @@ export function CalendarView({ events, onEdit, onRemove, large = false }) {
   );
 }
 
-const inputCls = "h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm";
-
+// Add or edit one event
 function EventForm({ initial, onSave, onCancel }) {
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [location, setLocation] = useState(initial?.location ?? "");
-  const [description, setDescription] = useState(initial?.description ?? "");
-  const [allDay, setAllDay] = useState(initial?.allDay ?? false);
-  const [start, setStart] = useState(initial?.start ? toInputValue(initial.start, initial.allDay) : "");
-  const [end, setEnd] = useState(initial?.end ? toInputValue(initial.end, initial.allDay) : "");
+  const [ev, setEv] = useState(() => (initial ? toFormEvent(initial) : emptyEvent()));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [visibility, setVisibility] = useState(initial ? (initial.visibility ?? "public") : "team");
-
-  // All Day Events
-  const toggleAllDay = (checked) => {
-    setAllDay(checked);
-    // date and datetime-local inputs use different value formats, so clear them when switching
-    setStart("");
-    setEnd("");
-  };
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!title.trim()) return setError("Add a title.");
-    if (!start) return setError("Pick a start " + (allDay ? "date." : "date and time."));
-
-    // All-day dates are stored in UTC so their calendar day does not shift
-    // according to the browser's timezone. Timed events use local time.
-    // (otherwise the date shown could be anarchronistic)
-    const startDate = new Date(allDay ? `${start}T00:00:00.000Z` : start);
-    let endDate = end ? new Date(allDay ? `${end}T23:59:59.999Z` : end) : null;
-    if (allDay && !endDate) endDate = new Date(`${start}T23:59:59.999Z`);
-    if (endDate && endDate < startDate) return setError("The end can't be before the start.");
+    const problem = validateEvent(ev);
+    if (problem) return setError(problem);
 
     setBusy(true);
     setError("");
     try {
+      const { end, ...data } = toDbEvent(ev);
       await onSave({
-        title: title.trim(),
-        location: location.trim(),
-        description: description.trim(),
-        allDay,
-        visibility,
-        ...(!initial && { recurring: false }), // keep the existing flag when editing
-        start: startDate.toISOString(),
-        ...(endDate && { end: endDate.toISOString() }),
+        ...(!initial && { recurring: false, description: "" }), // new events only
+        ...data,
+        ...(end && { end }),
       });
       onCancel(); // close the form
     } catch (err) {
@@ -265,39 +227,16 @@ function EventForm({ initial, onSave, onCancel }) {
   };
 
   return (
-    <form onSubmit={submit} className="mb-6 flex flex-col gap-4 rounded-xl border border-crimson/40 bg-surface p-5">
+    <form onSubmit={submit} className="mb-6 flex flex-col gap-3">
       <h3 className="text-base font-semibold">{initial ? "Edit event" : "New event"}</h3>
-      <TextField label="Title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} autoFocus />
-      <TextField label="Location" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={120} />
-      <label className="flex items-center gap-2.5 text-sm">
-        <input type="checkbox" checked={allDay} onChange={(e) => toggleAllDay(e.target.checked)} className="size-4 accent-[var(--crimson)]" />
-        All-day event
-      </label>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Starts
-          <input type={allDay ? "date" : "datetime-local"} value={start} onChange={(e) => setStart(e.target.value)} className={inputCls} />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
-          Ends (optional)
-          <input type={allDay ? "date" : "datetime-local"} value={end} min={start || undefined} onChange={(e) => setEnd(e.target.value)} className={inputCls} />
-        </label>
-      </div>
-      <label className="flex items-center gap-2.5 text-sm">
-      <input type="checkbox" checked={visibility === "team"}
-            onChange={(e) => setVisibility(e.target.checked ? "team" : "public")}
-            className="size-4 accent-[var(--crimson)]" />
-        Team only (roster members)
-      </label>
-      <TextAreaField label="Description (optional)" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} rows={3} />
-      {error && <FormAlert>{error}</FormAlert>}
+      <EventFields
+        event={ev}
+        onChange={(p) => { setEv({ ...ev, ...p }); setError(""); }}
+        error={error}
+      />
       <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" loading={busy}>
-          {initial ? "Save changes" : "Add event"}
-        </Button>
+        <Button variant="ghost" onClick={onCancel}>Cancel</Button>
+        <Button type="submit" loading={busy}>{initial ? "Save changes" : "Add event"}</Button>
       </div>
     </form>
   );
@@ -360,7 +299,7 @@ export default function Schedule({ teamId, canManage = false }) {
   const remaining = upcoming.length - visibleUpcoming.length;
 
   return (
-    <div className="max-w-3xl">
+    <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-lg border border-line p-0.5" role="group" aria-label="Schedule view">
           {["list", "calendar"].map((v) => (
@@ -378,8 +317,8 @@ export default function Schedule({ teamId, canManage = false }) {
           ))}
         </div>
         {canManage && !form && (
-          <Button onClick={() => setForm({})}>
-            <Icon name="calendar" size={16} /> Add event
+          <Button variant="secondary" size="sm" onClick={() => setForm({})}>
+            <Icon name="plus" size={16} /> Add event
           </Button>
         )}
       </div>

@@ -18,17 +18,24 @@ function teamInitials(name) {
 }
 
 /** Square crest with the team's initials — stands in until teams upload logos. */
-export function TeamCrest({ name, size = 44, className }) {
+export function TeamCrest({ name, url, size = 44, className }) {
+  const [failedUrl, setFailedUrl] = useState("");
+  const showImage = url && failedUrl !== url;
   return (
     <span
       className={cx(
-        "inline-flex shrink-0 items-center justify-center rounded-xl bg-crimson font-serif font-semibold text-white",
+        "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-xl font-serif font-semibold text-white",
+        !showImage && "bg-crimson",
         className,
       )}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.4) }}
       aria-hidden="true"
     >
-      {teamInitials(name)}
+      {showImage ? (
+        <img src={url} alt="" className="size-full object-cover" onError={() => setFailedUrl(url)} />
+      ) : (
+        teamInitials(name)
+      )}
     </span>
   );
 }
@@ -39,7 +46,7 @@ export function TeamRow({ team, following }) {
       to={`/teams/${team.id}`}
       className="group flex items-center gap-4 rounded-xl border border-line bg-surface p-4 transition-colors hover:border-crimson"
     >
-      <TeamCrest name={team.name} />
+      <TeamCrest name={team.name} url={team.photoUrl} />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-2 font-semibold">
           <span className="truncate">{team.name}</span>

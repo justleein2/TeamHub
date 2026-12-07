@@ -3,6 +3,7 @@ import markCrimson from "../../assets/brand/sju-mark-crimson.png";
 import markWhite from "../../assets/brand/sju-mark-white.png";
 import { cx, initials } from "../../lib/format";
 import Icon from "./Icon";
+import { useState } from "react";
 
 export function SjuMark({ tone = "crimson", className }) {
   return (
@@ -40,15 +41,21 @@ const avatarTones = [
   "bg-surface-sunk text-ink",
 ];
 
-export function Avatar({ name, size = 36, className }) {
+export function Avatar({ name, url, size = 36, className }) {
+  const [failedUrl, setFailedUrl] = useState("");
   const tone = avatarTones[[...name].reduce((n, c) => n + c.charCodeAt(0), 0) % avatarTones.length];
+  const showImage = url && failedUrl !== url;
   return (
     <span
-      className={cx("inline-flex shrink-0 items-center justify-center rounded-full font-semibold", tone, className)}
+      className={cx("inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold", !showImage && tone, className)}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}
       aria-hidden="true"
     >
-      {initials(name)}
+      {showImage ? (
+        <img src={url} alt="" className="size-full object-cover" onError={() => setFailedUrl(url)} />
+      ) : (
+        initials(name)
+      )}
     </span>
   );
 }

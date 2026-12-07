@@ -1,6 +1,5 @@
 import {
   collection,
-  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -10,8 +9,10 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
-  where,
   writeBatch,
+  collectionGroup,
+  limit,
+  startAfter,
 } from "firebase/firestore";
 import { auth, db } from "../firebase";
 
@@ -44,9 +45,9 @@ function requireUser() {
 
 // Determine the current user's permissions within a team.
 async function getTeamPermissions(teamId, uid) {
-  const [teamSnap, rosterSnap] = await Promise.all([
+  const [teamSnap, siteAdminSnap] = await Promise.all([
     getDoc(teamRef(teamId)),
-    getDocs(collection(db, "teams", teamId, "roster")),
+    getDoc(doc(db, "siteAdmins", uid)),
   ]);
 
   if (!teamSnap.exists()) {
@@ -55,16 +56,16 @@ async function getTeamPermissions(teamId, uid) {
 
   const team = teamSnap.data();
 
-  const rosterEntry = rosterSnap.docs
-    .map((entry) => entry.data())
-    .find((entry) => entry.uid === uid);
-
+  const isSiteAdmin = ["admin", "moderator"].includes(siteAdminSnap.data()?.role);
   const isAdmin = (team.admins ?? []).includes(uid);
+  const isCoach = (team.coaches ?? []).includes(uid); // kept in sync by Roster.js
   const isPoster = (team.posters ?? []).includes(uid);
 
+  const canManageAll = isSiteAdmin || isAdmin || isCoach;
+
   return {
-    canPost: isAdmin || isPoster,
-    canManageAll: isAdmin,
+    canPost: canManageAll || isPoster,
+    canManageAll,
   };
 }
 
@@ -164,6 +165,47 @@ export async function getPosts(teamId) {
   );
 }
 
+// Newest posts from every team
+export async function getRecentPosts({ after = null, pageSize = 10, teamIds = null } = {}) {
+  // Following / My teams with no teams: nothing to fetch
+  if (teamIds && teamIds.length === 0) return { posts: [], cursor: null, hasMore: false };
+    const q = query(
+    collectionGroup(db, POSTS_COLLECTION),
+    orderBy("createdAt", "desc"),
+    ...(after ? [startAfter(after)] : []),
+    limit(pageSize)
+  );
+
+  const snap = await getDocs(q);
+
+  const posts = await Promise.all(
+    snap.docs.map(async (postDoc) => {
+      const data = postDoc.data();
+      const teamId = postDoc.ref.parent.parent.id; 
+      const reactionSnap = await getDocs(reactionsRef(teamId, postDoc.id));
+
+      return {
+        id: postDoc.id,
+        teamId,
+        ...data,
+        description: data.description ?? data.caption ?? "",
+        createdAt: data.createdAt?.toDate() ?? null,
+        editedAt: data.editedAt?.toDate() ?? null,
+        likeCount: reactionSnap.size,
+        likedByCurrentUser: reactionSnap.docs.some(
+          (reaction) => reaction.id === auth.currentUser?.uid
+        ),
+      };
+    })
+  );
+
+  return {
+    posts,
+    cursor: snap.docs.at(-1) ?? after,
+    hasMore: snap.size === pageSize,
+  };
+}
+
 // Create a new post.
 export async function createPost(teamId, fields) {
   const user = requireUser();
@@ -175,6 +217,7 @@ export async function createPost(teamId, fields) {
   const newPostRef = doc(postsRef(teamId));
 
   await setDoc(newPostRef, {
+    teamId,
     title,
     description,
     authorId: user.uid,
@@ -183,6 +226,7 @@ export async function createPost(teamId, fields) {
     createdAt: serverTimestamp(),
     editedAt: null,
     pinned: false,
+    visibility: fields.visibility === "team" ? "team" : "public",
   });
 
   return newPostRef.id;

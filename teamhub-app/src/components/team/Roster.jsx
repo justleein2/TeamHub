@@ -34,7 +34,7 @@ const byNumberThenName = (a, b) =>
 const rowBtn = "rounded-lg border border-line px-3 py-1.5 text-sm font-medium text-muted hover:border-crimson hover:text-crimson-ink";
 
 // Roster Function 
-export default function Roster({ roster, loading, error, me: currentUser, admins, posters = [], teamId, canManage = false, onChange }) {
+export default function Roster({ roster, loading, error, me: currentUser, admins, posters = [], teamId, canManage = false, onChange, title, subtitle, draft }) {
   const navigate = useNavigate();
   const [form, setForm] = useState(null); // null | { member?: existing } (no member = adding)
   const [actionError, setActionError] = useState("");
@@ -45,9 +45,9 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
   // Catch Errors 
   if (error) return <FormAlert>{error}</FormAlert>;
 
-  // Add Team Member 
+  // Add Team Member
   const addMember = async ({ admin, canPost, ...data }) => {
-    // Contacts firestore and adds roster 
+    if (draft) return draft.add({ admin, canPost, ...data }); // team not created yet
     await addRosterMember(teamId, data);
     if (data.uid) await setMemberPermissions(teamId, data.uid, { admin, canPost });
     await onChange();
@@ -55,26 +55,27 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
 
   // Update Member Data
   const updateMember = async (id, { admin, canPost, ...data }) => {
-    // Contacts firestore and updates Member data 
+    if (draft) return draft.update(id, { admin, canPost, ...data });
     if (data.uid) await setMemberPermissions(teamId, data.uid, { admin, canPost });
     await updateRosterMember(teamId, id, data);
     await onChange();
   };
 
-  // Remove Member 
+  // Remove Member
   const removeMember = async (r) => {
-    
-    // 2 step Verify user actually wants to remove member with banner 
+    // Verify user actually wants to remove member with banner
     if (!window.confirm(`Remove ${r.name} from the roster?`)) return;
     setActionError("");
     try {
-
-      // Remove All Priviliges then remove from roster 
-      if (r.uid) await setMemberPermissions(teamId, r.uid, { admin: false, canPost: false });
-      await removeRosterMember(teamId, r.id);
-      await onChange();
+      if (draft) {
+        await draft.remove(r);
+      } else {
+        // Remove All Priviliges then remove from roster
+        if (r.uid) await setMemberPermissions(teamId, r.uid, { admin: false, canPost: false });
+        await removeRosterMember(teamId, r.id);
+        await onChange();
+      }
     } catch (err) {
-
       // If tried to remove only Admin or other error
       console.error(err);
       setActionError(err.message || "Couldn't remove them. Please try again.");
@@ -102,7 +103,7 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
 
   // Verify user can message team member 
   const canMessage = (r) =>
-    r.uid && r.uid !== myUid && (isOnTeam || isContactable(r));
+    !draft && r.uid && r.uid !== myUid && (isOnTeam || isContactable(r));
 
   // Seperates Players from Coaches etc... in roster tab 
   const group = ({ title, role }) => {
@@ -156,13 +157,19 @@ export default function Roster({ roster, loading, error, me: currentUser, admins
   };
 
   return (
-    <div className="max-w-3xl">
+    <div>
       {/* If user has admin privilages */}
-      {canManage && !form && (
-        <div className="mb-4 flex justify-end">
-          <Button onClick={() => setForm({})}>
-            <Icon name="teams" size={16} /> Add to roster
-          </Button>
+      {(title || (canManage && !form)) && (
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            {title && <h2 id="roster-h" className="text-xl font-semibold">{title}</h2>}
+            {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
+          </div>
+          {canManage && !form && (
+            <Button variant="secondary" size="sm" onClick={() => setForm({})}>
+              <Icon name="plus" size={16} /> Add member
+            </Button>
+          )}
         </div>
       )}
       {form && (

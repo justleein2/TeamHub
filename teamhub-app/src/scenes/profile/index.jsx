@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { FormAlert } from "../../components/ui/Field";
 import seal from "../../assets/brand/sju-seal.png";
-import Button from "../../components/ui/Button";
+import Button, { ButtonLink } from "../../components/ui/Button";
+import Icon from "../../components/ui/Icon";
 import { Avatar, EmptyState, PageHeader, Spinner } from "../../components/ui/misc";
 import { TeamRow } from "../../components/team/TeamBits";
 import { getFollowedTeams } from "../../firestore/Teams";
@@ -60,7 +61,7 @@ export default function Profile() {
           className="pointer-events-none absolute -right-16 -top-16 w-56 opacity-[0.07]"
         />
         <div className="relative flex flex-wrap items-center gap-5">
-          <Avatar name={displayName || "?"} size={72} />
+          <Avatar name={displayName || "?"} url={profile?.photoUrl} size={72} />
           <div className="min-w-0">
             <h2 className="text-2xl font-semibold">{displayName}</h2>
           </div>
@@ -102,9 +103,15 @@ export default function Profile() {
 
       <div className="mt-10 border-t border-line pt-6">
         {signOutError && <FormAlert>{signOutError}</FormAlert>}
-        <Button variant="secondary" onClick={handleSignOut}>
-          Sign out
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          <ButtonLink to="/Profile/Edit">
+            <Icon name="pencil" size={16} />
+            Edit profile
+          </ButtonLink>
+          <Button variant="secondary" onClick={handleSignOut}>
+            Sign out
+          </Button>
+        </div>
       </div>
     </div>
   );
